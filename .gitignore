@@ -1,0 +1,40 @@
+# .NET / Visual Studio / Windows
+windows/bin/
+windows/obj/
+*.user
+*.suo
+*.vs/
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# Android / Gradle / IntelliJ
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+android/gradle/gradle-daemon-jvm.properties
+*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+captures/
+
+# Python test tools
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+.vscode/

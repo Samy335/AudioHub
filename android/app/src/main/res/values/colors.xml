@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#FF070B10</color>
+    <color name="panel">#FF0E1520</color>
+    <color name="green">#FF3DFF7F</color>
+    <color name="green_dim">#FF0F5A2B</color>
+    <color name="amber">#FFFFB000</color>
+    <color name="amber_dim">#FF6B4A00</color>
+    <color name="red">#FFFF4D4D</color>
+    <color name="text">#FFCFFFE0</color>
+    <color name="muted">#FF5F8F70</color>
+    <color name="led_off">#FF12301D</color>
+    <color name="black">#FF000000</color>
+</resources>

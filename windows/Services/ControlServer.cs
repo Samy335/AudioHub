@@ -1,0 +1,176 @@
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+
+namespace AudioHub.Services;
+
+/// <summary>
+/// Lets the phone app control the PC volume mixer, and is the connection used for pairing.
+/// Newline-delimited JSON over TCP port 5532, after the handshake described in <see cref="DeviceAuth"/>.
+///
+/// PC to phone, about 5 times per second:
+///   {"type":"state","device":"Speakers","master":{"volume":0.5,"mute":false,"peak":0.1},
+///    "apps":[{"id":"chrome","name":"Google Chrome","volume":1,"mute":false,"peak":0.2,"active":true}]}
+///
+/// Phone to PC:
+///   {"cmd":"volume","id":"chrome","value":0.4}     (id "master" = main volume)
+///   {"cmd":"mute","id":"chrome","value":true}
+/// </summary>
+public sealed class ControlServer : IDisposable
+{
+    public const int Port = 5532;
+
+    private readonly TcpListener _listener;
+    private readonly CancellationTokenSource _cts = new();
+    private readonly MixerService _mixer = new();
+    private readonly DeviceAuth _auth;
+
+    /// <summary>A paired phone connected (true) or left (false). The text names the phone.</summary>
+    public event Action<string, bool>? ClientChanged;
+
+    public ControlServer(DeviceAuth auth)
+    {
+        _auth = auth;
+        _listener = new TcpListener(IPAddress.Any, Port);
+        _listener.Start();
+        _ = Task.Run(AcceptLoopAsync);
+    }
+
+    private async Task AcceptLoopAsync()
+    {
+        var ct = _cts.Token;
+        while (!ct.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await _listener.AcceptTcpClientAsync(ct);
+            }
+            catch (OperationCanceledException) { break; }
+            catch (ObjectDisposedException) { break; }
+            catch (SocketException) { break; }
+
+            _ = Task.Run(() => HandleClientAsync(client, ct));
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
+    {
+        string? label = null;
+        try
+        {
+            using (client)
+            {
+                client.NoDelay = true;
+                var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "unknown";
+                var stream = client.GetStream();
+
+                // Only paired phones get any further. A pairing connection is finished once the phone is paired.
+                var auth = await _auth.AuthenticateAsync(stream, remote, ct);
+                if (!auth.Accepted || auth.JustPaired) return;
+
+                label = $"{auth.DeviceName} · {remote}";
+                ClientChanged?.Invoke(label, true);
+
+                using var reader = new StreamReader(stream, Encoding.UTF8);
+
+                // Commands arrive on their own task; this loop only sends state, so writes never overlap.
+                var commands = ReadCommandsAsync(reader, ct);
+
+                while (!ct.IsCancellationRequested && !commands.IsCompleted)
+                {
+                    var bytes = Encoding.UTF8.GetBytes(BuildState() + "\n");
+                    await stream.WriteAsync(bytes, ct);
+                    await Task.Delay(200, ct);
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+        {
+            // The phone left.
+        }
+        finally
+        {
+            if (label != null) ClientChanged?.Invoke(label, false);
+        }
+    }
+
+    private async Task ReadCommandsAsync(StreamReader reader, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var line = await reader.ReadLineAsync(ct);
+                if (line == null) break;
+                Apply(line);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+        }
+    }
+
+    private void Apply(string line)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            var command = root.GetProperty("cmd").GetString();
+            var id = root.GetProperty("id").GetString() ?? "";
+
+            switch (command)
+            {
+                case "volume":
+                    _mixer.SetVolume(id, root.GetProperty("value").GetSingle());
+                    break;
+                case "mute":
+                    _mixer.SetMute(id, root.GetProperty("value").GetBoolean());
+                    break;
+            }
+        }
+        catch
+        {
+            // Ignore malformed or failing commands; the next state update shows what really happened.
+        }
+    }
+
+    private string BuildState()
+    {
+        try
+        {
+            var s = _mixer.Snapshot();
+            return JsonSerializer.Serialize(new
+            {
+                type = "state",
+                device = s.Device,
+                master = new { volume = Round(s.MasterVolume), mute = s.MasterMute, peak = Round(s.MasterPeak) },
+                apps = s.Apps.Select(a => new
+                {
+                    id = a.Id,
+                    name = a.Name,
+                    volume = Round(a.Volume),
+                    mute = a.Mute,
+                    peak = Round(a.Peak),
+                    active = a.Active
+                })
+            });
+        }
+        catch (Exception ex)
+        {
+            return JsonSerializer.Serialize(new { type = "error", message = ex.Message });
+        }
+    }
+
+    private static double Round(float value) => Math.Round(value, 3);
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        try { _listener.Stop(); } catch { /* already stopped */ }
+    }
+}
