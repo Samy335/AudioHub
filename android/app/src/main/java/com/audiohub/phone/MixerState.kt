@@ -12,11 +12,12 @@ data class MixerApp(
     val active: Boolean
 )
 
-/** Active media playback info from Windows SMTC (Spotify, YouTube, VLC, browsers, etc.). */
+/** One active media playback session from Windows SMTC (Spotify, YouTube, VLC, etc.). */
 data class MediaInfo(
-    val active: Boolean = false,
+    val id: String = "",
     val app: String = "",
     val emblem: String = "none",
+    val mixerId: String = "",
     val title: String = "",
     val artist: String = "",
     val playing: Boolean = false,
@@ -32,5 +33,5 @@ object MixerState {
     @Volatile var powerAllowed = true
     @Volatile var master = MixerApp("master", "MAIN VOLUME", 0f, false, 0f, true)
     @Volatile var apps: List<MixerApp> = emptyList()
-    @Volatile var media = MediaInfo()
+    @Volatile var mediaSessions: List<MediaInfo> = emptyList()
 }

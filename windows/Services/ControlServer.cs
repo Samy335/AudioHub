@@ -105,11 +105,11 @@ public sealed class ControlServer : IDisposable
 
                 // Commands arrive on their own task; this loop only sends state, so writes never overlap.
                 var commands = ReadCommandsAsync(reader, sessionToken);
-                string lastArtHashSent = "";
+                var lastArtHashesSent = new Dictionary<string, string>();
 
                 while (!sessionToken.IsCancellationRequested && !commands.IsCompleted)
                 {
-                    var bytes = Encoding.UTF8.GetBytes(BuildState(ref lastArtHashSent) + "\n");
+                    var bytes = Encoding.UTF8.GetBytes(BuildState(lastArtHashesSent) + "\n");
                     await stream.WriteAsync(bytes, sessionToken);
                     await Task.Delay(200, sessionToken);
                 }
@@ -166,7 +166,8 @@ public sealed class ControlServer : IDisposable
                 case "media":
                 {
                     var action = root.GetProperty("action").GetString() ?? "";
-                    _ = _media.ExecuteAsync(action);
+                    string? sessionId = root.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
+                    _ = _media.ExecuteAsync(action, sessionId);
                     break;
                 }
                 case "power":
@@ -184,24 +185,40 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private string BuildState(ref string lastArtHashSent)
+    private string BuildState(Dictionary<string, string> lastArtHashesSent)
     {
         try
         {
             var s = _mixer.Snapshot();
-            var m = _media.GetSnapshot();
+            var sessions = _media.GetSnapshots();
 
-            // Only attach base64 artwork when the track thumbnail changes, to keep 5 Hz updates tiny.
-            string? artToSend = null;
-            if (m.Active && !string.IsNullOrEmpty(m.ArtHash) && m.ArtHash != lastArtHashSent)
+            // Prune closed sessions from art-tracking map.
+            var liveIds = new HashSet<string>(sessions.Select(m => m.SessionId));
+            foreach (var k in lastArtHashesSent.Keys.Where(k => !liveIds.Contains(k)).ToList())
+                lastArtHashesSent.Remove(k);
+
+            var mediaSessions = sessions.Select(m =>
             {
-                artToSend = m.ArtBase64;
-                lastArtHashSent = m.ArtHash;
-            }
-            else if (!m.Active)
-            {
-                lastArtHashSent = "";
-            }
+                string? artToSend = null;
+                if (!string.IsNullOrEmpty(m.ArtHash)
+                    && (!lastArtHashesSent.TryGetValue(m.SessionId, out var prevHash) || prevHash != m.ArtHash))
+                {
+                    artToSend = m.ArtBase64;
+                    lastArtHashesSent[m.SessionId] = m.ArtHash;
+                }
+                return new
+                {
+                    id = m.SessionId,
+                    app = m.App,
+                    emblem = m.Emblem,
+                    mixerId = ResolveMediaMixerId(m, s.Apps),
+                    title = m.Title,
+                    artist = m.Artist,
+                    playing = m.Playing,
+                    artHash = m.ArtHash,
+                    art = artToSend
+                };
+            }).ToList();
 
             return JsonSerializer.Serialize(new
             {
@@ -209,17 +226,7 @@ public sealed class ControlServer : IDisposable
                 device = s.Device,
                 powerAllowed = _allowRemotePower(),
                 master = new { volume = Round(s.MasterVolume), mute = s.MasterMute, peak = Round(s.MasterPeak) },
-                media = new
-                {
-                    active = m.Active,
-                    app = m.App,
-                    emblem = m.Emblem,
-                    title = m.Title,
-                    artist = m.Artist,
-                    playing = m.Playing,
-                    artHash = m.ArtHash,
-                    art = artToSend
-                },
+                mediaSessions,
                 apps = s.Apps.Select(a => new
                 {
                     id = a.Id,
@@ -235,6 +242,47 @@ public sealed class ControlServer : IDisposable
         {
             return JsonSerializer.Serialize(new { type = "error", message = ex.Message });
         }
+    }
+
+    private static readonly string[] BrowserIds = { "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "waterfox" };
+
+    /// <summary>Matches the active SMTC media session to its specific Windows Volume Mixer app ID.</summary>
+    private static string ResolveMediaMixerId(MediaSnapshot media, IReadOnlyList<MixerApp> apps)
+    {
+        if (apps.Count == 0) return "";
+
+        string rawId = (media.AppId ?? "").ToLowerInvariant();
+        string cleanId = rawId;
+        int bang = cleanId.LastIndexOf('!');
+        if (bang >= 0 && bang + 1 < cleanId.Length) cleanId = cleanId[(bang + 1)..];
+        int slash = cleanId.LastIndexOfAny(new[] { '\\', '/' });
+        if (slash >= 0 && slash + 1 < cleanId.Length) cleanId = cleanId[(slash + 1)..];
+        if (cleanId.EndsWith(".exe")) cleanId = cleanId[..^4];
+
+        // 1. Direct match on process name / mixer id (e.g. "spotify", "chrome", "vlc", "msedge").
+        var direct = apps.FirstOrDefault(a => a.Id == cleanId);
+        if (direct != null) return direct.Id;
+
+        // 2. Substring match against AUMID or app display name (handles Store/UWP AUMIDs like SpotifyAB.SpotifyMusic).
+        var byAumid = apps.FirstOrDefault(a =>
+            a.Id.Length >= 3 && (rawId.Contains(a.Id) || media.Emblem == a.Id || media.App.Contains(a.Id, StringComparison.OrdinalIgnoreCase)));
+        if (byAumid != null) return byAumid.Id;
+
+        // 3. Web media (YouTube, Netflix, Twitch, SoundCloud, etc.) running inside a browser: pick the active browser session.
+        bool isWeb = media.Emblem is "youtube" or "netflix" or "twitch" or "soundcloud" or "chrome" or "browser";
+        if (isWeb)
+        {
+            var activeBrowser = apps.FirstOrDefault(a => a.Active && BrowserIds.Contains(a.Id));
+            if (activeBrowser != null) return activeBrowser.Id;
+            var anyBrowser = apps.FirstOrDefault(a => BrowserIds.Contains(a.Id));
+            if (anyBrowser != null) return anyBrowser.Id;
+        }
+
+        // 4. Fallback: if exactly one non-system app is currently playing audio, use it.
+        var activeApps = apps.Where(a => a.Active && a.Id != "system-sounds").ToList();
+        if (activeApps.Count == 1) return activeApps[0].Id;
+
+        return "";
     }
 
     private static double Round(float value) => Math.Round(value, 3);

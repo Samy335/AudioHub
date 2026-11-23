@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -8,7 +7,8 @@ using Windows.Storage.Streams;
 namespace AudioHub.Services;
 
 public sealed record MediaSnapshot(
-    bool Active,
+    string SessionId,
+    string AppId,
     string App,
     string Emblem,
     string Title,
@@ -18,8 +18,9 @@ public sealed record MediaSnapshot(
     string ArtHash);
 
 /// <summary>
-/// Reads the active Windows media session (Spotify, YouTube in browser, VLC, etc.) via WinRT
-/// GlobalSystemMediaTransportControlsSessionManager and sends Play/Pause/Next/Previous commands.
+/// Reads ALL active Windows media sessions (Spotify, YouTube in browser, VLC, etc.) via WinRT
+/// GlobalSystemMediaTransportControlsSessionManager and targets Play/Pause/Next/Previous to each
+/// specific app independently.
 /// </summary>
 public sealed class MediaControlService
 {
@@ -27,11 +28,10 @@ public sealed class MediaControlService
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private Task? _initTask;
 
-    private MediaSnapshot _latest = new(false, "", "none", "", "", false, null, "");
+    private IReadOnlyList<MediaSnapshot> _latest = Array.Empty<MediaSnapshot>();
+    private Dictionary<string, GlobalSystemMediaTransportControlsSession> _sessionMap = new();
+    private readonly Dictionary<string, (string Key, string? Base64, string Hash)> _artCache = new();
     private DateTime _lastPollUtc = DateTime.MinValue;
-    private string _lastArtKey = "";
-    private string? _cachedArtBase64;
-    private string _cachedArtHash = "";
     private int _polling;
 
     public MediaControlService()
@@ -51,7 +51,7 @@ public sealed class MediaControlService
         }
     }
 
-    public MediaSnapshot GetSnapshot()
+    public IReadOnlyList<MediaSnapshot> GetSnapshots()
     {
         if ((DateTime.UtcNow - _lastPollUtc).TotalMilliseconds >= 400
             && Interlocked.CompareExchange(ref _polling, 1, 0) == 0)
@@ -69,56 +69,79 @@ public sealed class MediaControlService
             var mgr = _manager;
             if (mgr == null) return;
 
-            var session = mgr.GetCurrentSession();
-            if (session == null)
+            var sessions = mgr.GetSessions();
+            var list = new List<MediaSnapshot>();
+            var map = new Dictionary<string, GlobalSystemMediaTransportControlsSession>();
+            var seenCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var session in sessions)
             {
-                lock (_lock)
+                if (session == null) continue;
+
+                var playback = session.GetPlaybackInfo();
+                var status = playback?.PlaybackStatus;
+                if (status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed) continue;
+                bool playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+
+                string appId = session.SourceAppUserModelId ?? "";
+                string baseId = string.IsNullOrWhiteSpace(appId) ? "media" : appId;
+                seenCounts.TryGetValue(baseId, out int count);
+                seenCounts[baseId] = count + 1;
+                string sessionId = count == 0 ? baseId : $"{baseId}#{count + 1}";
+
+                string title = "";
+                string artist = "";
+                IRandomAccessStreamReference? thumbRef = null;
+                try
                 {
-                    _latest = new MediaSnapshot(false, "", "none", "", "", false, null, "");
-                    _lastPollUtc = DateTime.UtcNow;
+                    var props = await session.TryGetMediaPropertiesAsync();
+                    if (props != null)
+                    {
+                        title = (props.Title ?? "").Trim();
+                        artist = (props.Artist ?? "").Trim();
+                        thumbRef = props.Thumbnail;
+                    }
                 }
-                return;
-            }
-
-            var playback = session.GetPlaybackInfo();
-            bool playing = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            string appId = session.SourceAppUserModelId ?? "";
-
-            string title = "";
-            string artist = "";
-            IRandomAccessStreamReference? thumbRef = null;
-            try
-            {
-                var props = await session.TryGetMediaPropertiesAsync();
-                if (props != null)
+                catch
                 {
-                    title = (props.Title ?? "").Trim();
-                    artist = (props.Artist ?? "").Trim();
-                    thumbRef = props.Thumbnail;
+                    // Some players occasionally reject property reads while switching tracks.
                 }
-            }
-            catch
-            {
-                // Some players occasionally reject property reads while switching tracks.
+
+                // Skip idle/empty sessions with no title and not playing.
+                if (!playing && string.IsNullOrEmpty(title) && string.IsNullOrEmpty(artist)) continue;
+
+                var (appName, emblem) = DetectAppAndEmblem(appId, title, artist);
+
+                // Only re-read thumbnail when track/app changes for this sessionId.
+                string artKey = $"{appId}|{title}|{artist}";
+                string? artBase64 = null;
+                string artHash = "";
+                if (_artCache.TryGetValue(sessionId, out var cached) && cached.Key == artKey)
+                {
+                    artBase64 = cached.Base64;
+                    artHash = cached.Hash;
+                }
+                else
+                {
+                    (artBase64, artHash) = await ReadThumbnailAsync(thumbRef);
+                    _artCache[sessionId] = (artKey, artBase64, artHash);
+                }
+
+                map[sessionId] = session;
+                list.Add(new MediaSnapshot(sessionId, appId, appName, emblem, title, artist, playing, artBase64, artHash));
             }
 
-            var (appName, emblem) = DetectAppAndEmblem(appId, title, artist);
-
-            // Only re-read thumbnail when track/app changes.
-            string artKey = $"{appId}|{title}|{artist}";
-            string? artBase64 = _cachedArtBase64;
-            string artHash = _cachedArtHash;
-            if (artKey != _lastArtKey)
+            // Prune stale art cache entries for closed sessions.
+            if (_artCache.Count > 24)
             {
-                _lastArtKey = artKey;
-                (artBase64, artHash) = await ReadThumbnailAsync(thumbRef);
-                _cachedArtBase64 = artBase64;
-                _cachedArtHash = artHash;
+                var activeIds = new HashSet<string>(map.Keys);
+                foreach (var k in _artCache.Keys.Where(k => !activeIds.Contains(k)).ToList()) _artCache.Remove(k);
             }
 
             lock (_lock)
             {
-                _latest = new MediaSnapshot(true, appName, emblem, title, artist, playing, artBase64, artHash);
+                _latest = list;
+                _sessionMap = map;
                 _lastPollUtc = DateTime.UtcNow;
             }
         }
@@ -132,21 +155,28 @@ public sealed class MediaControlService
         }
     }
 
-    public async Task ExecuteAsync(string action)
+    public async Task ExecuteAsync(string action, string? sessionId = null)
     {
         try
         {
             if (_initTask != null && !_initTask.IsCompleted) await _initTask;
-            var session = _manager?.GetCurrentSession();
-            if (session != null)
+
+            GlobalSystemMediaTransportControlsSession? target = null;
+            if (!string.IsNullOrEmpty(sessionId))
+            {
+                lock (_lock) _sessionMap.TryGetValue(sessionId, out target);
+            }
+            target ??= _manager?.GetCurrentSession();
+
+            if (target != null)
             {
                 bool ok = action switch
                 {
-                    "play_pause" => await session.TryTogglePlayPauseAsync(),
-                    "play" => await session.TryPlayAsync(),
-                    "pause" => await session.TryPauseAsync(),
-                    "next" => await session.TrySkipNextAsync(),
-                    "prev" => await session.TrySkipPreviousAsync(),
+                    "play_pause" => await target.TryTogglePlayPauseAsync(),
+                    "play" => await target.TryPlayAsync(),
+                    "pause" => await target.TryPauseAsync(),
+                    "next" => await target.TrySkipNextAsync(),
+                    "prev" => await target.TrySkipPreviousAsync(),
                     _ => false
                 };
                 if (ok)
@@ -158,18 +188,20 @@ public sealed class MediaControlService
         }
         catch
         {
-            // Fall through to virtual media keys.
+            // Fall through to virtual media keys only if no specific session was targeted.
         }
 
-        // Fallback: send Windows hardware media key press so video players without SMTC still respond.
-        byte vk = action switch
+        if (string.IsNullOrEmpty(sessionId))
         {
-            "play_pause" or "play" or "pause" => VK_MEDIA_PLAY_PAUSE,
-            "next" => VK_MEDIA_NEXT_TRACK,
-            "prev" => VK_MEDIA_PREV_TRACK,
-            _ => 0
-        };
-        if (vk != 0) SendMediaKey(vk);
+            byte vk = action switch
+            {
+                "play_pause" or "play" or "pause" => VK_MEDIA_PLAY_PAUSE,
+                "next" => VK_MEDIA_NEXT_TRACK,
+                "prev" => VK_MEDIA_PREV_TRACK,
+                _ => 0
+            };
+            if (vk != 0) SendMediaKey(vk);
+        }
     }
 
     private static (string AppName, string Emblem) DetectAppAndEmblem(string appId, string title, string artist)
@@ -193,7 +225,6 @@ public sealed class MediaControlService
         if (id.Contains("opera")) return ("Opera", "browser");
         if (id.Contains("mpc") || id.Contains("mpv") || id.Contains("potplayer")) return ("Video Player", "video");
 
-        // Clean up AUMID or exe name for display.
         string clean = appId;
         int bang = clean.LastIndexOf('!');
         if (bang >= 0 && bang + 1 < clean.Length) clean = clean[(bang + 1)..];
@@ -217,7 +248,6 @@ public sealed class MediaControlService
             await netStream.CopyToAsync(ms);
             var raw = ms.ToArray();
 
-            // Resize to a compact 96x96 JPEG so it transfers fast over Wi-Fi.
             byte[] compact = ResizeToJpeg(raw, 96);
             string b64 = Convert.ToBase64String(compact);
             string hash = Convert.ToHexString(SHA256.HashData(compact))[..12];

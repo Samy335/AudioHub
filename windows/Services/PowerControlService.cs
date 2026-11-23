@@ -27,6 +27,14 @@ public static class PowerControlService
                 SetSuspendState(false, false, false);
                 break;
 
+            case "restart":
+                Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 3 /c \"Restart requested from Audio Hub phone app\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                });
+                break;
+
             case "shutdown":
                 Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 3 /c \"Shutdown requested from Audio Hub phone app\"")
                 {

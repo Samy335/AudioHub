@@ -56,25 +56,45 @@
             <Button
                 android:id="@+id/tabAudio"
                 style="@style/RetroTab"
-                android:layout_width="115dp"
+                android:layout_width="92dp"
                 android:layout_height="wrap_content"
-                android:layout_marginRight="8dp"
-                android:text="[ AUDIO ]" />
+                android:layout_marginRight="6dp"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:text="AUDIO"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/tabMixer"
                 style="@style/RetroTab"
-                android:layout_width="115dp"
+                android:layout_width="92dp"
                 android:layout_height="wrap_content"
-                android:layout_marginRight="8dp"
-                android:text="[ MIXER ]" />
+                android:layout_marginRight="6dp"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:text="MIXER"
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/tabRemote"
                 style="@style/RetroTab"
-                android:layout_width="115dp"
+                android:layout_width="92dp"
                 android:layout_height="wrap_content"
-                android:text="[ REMOTE ]" />
+                android:layout_marginRight="6dp"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:text="MEDIA"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/tabPower"
+                style="@style/RetroTab"
+                android:layout_width="92dp"
+                android:layout_height="wrap_content"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:text="POWER"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- Pages -->
@@ -362,6 +382,7 @@
 
             <include layout="@layout/tab_mixer" />
             <include layout="@layout/tab_remote" />
+            <include layout="@layout/tab_power" />
 
         </FrameLayout>
     </LinearLayout>

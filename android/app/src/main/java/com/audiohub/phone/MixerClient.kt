@@ -62,8 +62,10 @@ class MixerClient(
         send(JSONObject().put("cmd", "mute").put("id", id).put("value", mute))
     }
 
-    fun sendMedia(action: String) {
-        send(JSONObject().put("cmd", "media").put("action", action))
+    fun sendMedia(action: String, sessionId: String = "") {
+        val json = JSONObject().put("cmd", "media").put("action", action)
+        if (sessionId.isNotEmpty()) json.put("id", sessionId)
+        send(json)
     }
 
     fun sendPower(action: String) {
@@ -204,33 +206,42 @@ class MixerClient(
             MixerState.device = obj.optString("device", "")
             MixerState.powerAllowed = obj.optBoolean("powerAllowed", true)
 
-            val med = obj.optJSONObject("media")
-            if (med != null) {
-                val active = med.optBoolean("active", false)
-                val artHash = med.optString("artHash", "")
-                val artB64 = if (med.isNull("art")) null else med.optString("art", null)
-                val prev = MixerState.media
-                val bitmap = when {
-                    !active || artHash.isEmpty() -> null
-                    !artB64.isNullOrEmpty() -> try {
-                        val bytes = Base64.decode(artB64, Base64.DEFAULT)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } catch (_: Exception) {
-                        prev.art
+            val sessionsArr = obj.optJSONArray("mediaSessions")
+            if (sessionsArr != null) {
+                val prevById = MixerState.mediaSessions.associateBy { it.id }
+                val parsed = ArrayList<MediaInfo>(sessionsArr.length())
+                for (i in 0 until sessionsArr.length()) {
+                    val med = sessionsArr.getJSONObject(i)
+                    val id = med.optString("id", "session-$i")
+                    val artHash = med.optString("artHash", "")
+                    val artB64 = if (med.isNull("art")) "" else med.optString("art", "")
+                    val prev = prevById[id]
+                    val bitmap = when {
+                        artHash.isEmpty() -> null
+                        artB64.isNotEmpty() -> try {
+                            val bytes = Base64.decode(artB64, Base64.DEFAULT)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        } catch (_: Exception) {
+                            prev?.art
+                        }
+                        prev != null && artHash == prev.artHash -> prev.art
+                        else -> null
                     }
-                    artHash == prev.artHash -> prev.art
-                    else -> null
+                    parsed.add(
+                        MediaInfo(
+                            id = id,
+                            app = med.optString("app", ""),
+                            emblem = med.optString("emblem", "none"),
+                            mixerId = med.optString("mixerId", ""),
+                            title = med.optString("title", ""),
+                            artist = med.optString("artist", ""),
+                            playing = med.optBoolean("playing", false),
+                            artHash = artHash,
+                            art = bitmap
+                        )
+                    )
                 }
-                MixerState.media = MediaInfo(
-                    active = active,
-                    app = med.optString("app", ""),
-                    emblem = med.optString("emblem", "none"),
-                    title = med.optString("title", ""),
-                    artist = med.optString("artist", ""),
-                    playing = med.optBoolean("playing", false),
-                    artHash = artHash,
-                    art = bitmap
-                )
+                MixerState.mediaSessions = parsed
             }
         } catch (_: Exception) {
             // Ignore a damaged line; the next update replaces it.
