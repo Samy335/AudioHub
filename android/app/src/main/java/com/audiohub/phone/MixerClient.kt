@@ -1,6 +1,8 @@
 package com.audiohub.phone
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.IOException
@@ -58,6 +60,14 @@ class MixerClient(
 
     fun setMute(id: String, mute: Boolean) {
         send(JSONObject().put("cmd", "mute").put("id", id).put("value", mute))
+    }
+
+    fun sendMedia(action: String) {
+        send(JSONObject().put("cmd", "media").put("action", action))
+    }
+
+    fun sendPower(action: String) {
+        send(JSONObject().put("cmd", "power").put("action", action))
     }
 
     private fun send(json: JSONObject) {
@@ -192,6 +202,36 @@ class MixerClient(
             }
             MixerState.apps = list
             MixerState.device = obj.optString("device", "")
+            MixerState.powerAllowed = obj.optBoolean("powerAllowed", true)
+
+            val med = obj.optJSONObject("media")
+            if (med != null) {
+                val active = med.optBoolean("active", false)
+                val artHash = med.optString("artHash", "")
+                val artB64 = if (med.isNull("art")) null else med.optString("art", null)
+                val prev = MixerState.media
+                val bitmap = when {
+                    !active || artHash.isEmpty() -> null
+                    !artB64.isNullOrEmpty() -> try {
+                        val bytes = Base64.decode(artB64, Base64.DEFAULT)
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    } catch (_: Exception) {
+                        prev.art
+                    }
+                    artHash == prev.artHash -> prev.art
+                    else -> null
+                }
+                MixerState.media = MediaInfo(
+                    active = active,
+                    app = med.optString("app", ""),
+                    emblem = med.optString("emblem", "none"),
+                    title = med.optString("title", ""),
+                    artist = med.optString("artist", ""),
+                    playing = med.optBoolean("playing", false),
+                    artHash = artHash,
+                    art = bitmap
+                )
+            }
         } catch (_: Exception) {
             // Ignore a damaged line; the next update replaces it.
         }

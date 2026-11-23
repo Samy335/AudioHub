@@ -55,6 +55,9 @@ public partial class MainWindow : Window
         CloseToTrayCheck.IsChecked = _settings.CloseToTray;
         AutoStartCheck.IsChecked = _settings.AutoStartReceiving;
         StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
+        AllowRemotePowerCheck.IsChecked = _settings.AllowRemotePower;
+        _wifi.AllowRemotePower = _settings.AllowRemotePower;
+        _ = RefreshFirewallStatusAsync();
 
         _wifi.StatusChanged += text => Dispatcher.BeginInvoke(() => WifiStatus.Text = text);
         _wifi.LevelChanged += level => Dispatcher.BeginInvoke(() => LevelBar.SetLevel(level));
@@ -256,6 +259,8 @@ public partial class MainWindow : Window
     {
         _settings.CloseToTray = CloseToTrayCheck.IsChecked == true;
         _settings.AutoStartReceiving = AutoStartCheck.IsChecked == true;
+        _settings.AllowRemotePower = AllowRemotePowerCheck.IsChecked == true;
+        _wifi.AllowRemotePower = _settings.AllowRemotePower;
         _settings.Save();
 
         SettingsMessage.Text = "";
@@ -267,6 +272,63 @@ public partial class MainWindow : Window
         {
             StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
             SettingsMessage.Text = "COULD NOT CHANGE THE WINDOWS STARTUP SETTING: " + ex.Message;
+        }
+    }
+
+    private async Task RefreshFirewallStatusAsync()
+    {
+        bool installed = await Task.Run(FirewallHelper.AreRulesInstalled);
+        FirewallStatusText.Text = installed
+            ? "FIREWALL RULES: INSTALLED (TCP 5530/5532, UDP 5531 ALLOWED)"
+            : "FIREWALL RULES: NOT CONFIGURED YET";
+        FirewallStatusText.Foreground = installed ? GreenBrush : (Brush)Application.Current.FindResource("AmberBrush");
+        FirewallAddBtn.Content = installed ? "[ RE-APPLY FIREWALL EXCEPTION ]" : "[ ADD FIREWALL EXCEPTION ]";
+        FirewallRemoveBtn.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void FirewallAdd_Click(object sender, RoutedEventArgs e)
+    {
+        FirewallAddBtn.IsEnabled = false;
+        SettingsMessage.Text = "";
+        try
+        {
+            await FirewallHelper.AddRulesAsync();
+            await RefreshFirewallStatusAsync();
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            SettingsMessage.Text = "FIREWALL UPDATE WAS CANCELLED.";
+        }
+        catch (Exception ex)
+        {
+            SettingsMessage.Text = "FIREWALL ERROR: " + ex.Message;
+        }
+        finally
+        {
+            FirewallAddBtn.IsEnabled = true;
+        }
+    }
+
+    private async void FirewallRemove_Click(object sender, RoutedEventArgs e)
+    {
+        FirewallRemoveBtn.IsEnabled = false;
+        SettingsMessage.Text = "";
+        try
+        {
+            await FirewallHelper.RemoveRulesAsync();
+            await RefreshFirewallStatusAsync();
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            SettingsMessage.Text = "FIREWALL REMOVAL WAS CANCELLED.";
+        }
+        catch (Exception ex)
+        {
+            SettingsMessage.Text = "FIREWALL ERROR: " + ex.Message;
+        }
+        finally
+        {
+            FirewallRemoveBtn.IsEnabled = true;
         }
     }
 

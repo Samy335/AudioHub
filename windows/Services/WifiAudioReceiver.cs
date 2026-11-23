@@ -85,6 +85,9 @@ public sealed class WifiAudioReceiver : IDisposable
     /// <summary>Buffering profile: "Low", "Balanced", or "Stable".</summary>
     public string LatencyMode { get; set; } = "Balanced";
 
+    /// <summary>Whether paired phones are allowed to lock, sleep, or shut down this PC.</summary>
+    public bool AllowRemotePower { get; set; } = true;
+
     public bool IsListening => _listener != null;
 
     public float Volume
@@ -134,10 +137,10 @@ public sealed class WifiAudioReceiver : IDisposable
         try { _discovery = new DiscoveryResponder(Port); }
         catch (SocketException) { _discovery = null; }
 
-        // Optional: lets the phone app control this PC's volume mixer, and pair.
+        // Optional: lets the phone app control this PC's volume mixer, media, power, and pair.
         try
         {
-            _control = new ControlServer(_auth);
+            _control = new ControlServer(_auth, () => AllowRemotePower);
             _control.ClientChanged += (label, on) => Track("mixer", label, on);
         }
         catch (SocketException) { _control = null; }

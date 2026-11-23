@@ -22,6 +22,9 @@ public sealed class AppSettings
     /// <summary>Wi-Fi audio buffering profile: "Low", "Balanced", or "Stable".</summary>
     public string LatencyMode { get; set; } = "Balanced";
 
+    /// <summary>Allow paired phones to lock, sleep, or shut down this PC remotely.</summary>
+    public bool AllowRemotePower { get; set; } = true;
+
     /// <summary>Phones that were paired with a code. Only these can connect.</summary>
     public List<TrustedDevice> TrustedDevices { get; set; } = new();
 

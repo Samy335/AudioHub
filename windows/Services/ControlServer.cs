@@ -25,16 +25,19 @@ public sealed class ControlServer : IDisposable
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _cts = new();
     private readonly MixerService _mixer = new();
+    private readonly MediaControlService _media = new();
     private readonly DeviceAuth _auth;
+    private readonly Func<bool> _allowRemotePower;
     private readonly object _sessionsLock = new();
     private readonly List<(string DeviceId, CancellationTokenSource Cts)> _sessions = new();
 
     /// <summary>A paired phone connected (true) or left (false). The text names the phone.</summary>
     public event Action<string, bool>? ClientChanged;
 
-    public ControlServer(DeviceAuth auth)
+    public ControlServer(DeviceAuth auth, Func<bool>? allowRemotePower = null)
     {
         _auth = auth;
+        _allowRemotePower = allowRemotePower ?? (() => true);
         _auth.DeviceForgotten += OnDeviceForgotten;
         _listener = new TcpListener(IPAddress.Any, Port);
         _listener.Start();
@@ -102,10 +105,11 @@ public sealed class ControlServer : IDisposable
 
                 // Commands arrive on their own task; this loop only sends state, so writes never overlap.
                 var commands = ReadCommandsAsync(reader, sessionToken);
+                string lastArtHashSent = "";
 
                 while (!sessionToken.IsCancellationRequested && !commands.IsCompleted)
                 {
-                    var bytes = Encoding.UTF8.GetBytes(BuildState() + "\n");
+                    var bytes = Encoding.UTF8.GetBytes(BuildState(ref lastArtHashSent) + "\n");
                     await stream.WriteAsync(bytes, sessionToken);
                     await Task.Delay(200, sessionToken);
                 }
@@ -150,16 +154,28 @@ public sealed class ControlServer : IDisposable
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
             var command = root.GetProperty("cmd").GetString();
-            var id = root.GetProperty("id").GetString() ?? "";
 
             switch (command)
             {
                 case "volume":
-                    _mixer.SetVolume(id, root.GetProperty("value").GetSingle());
+                    _mixer.SetVolume(root.GetProperty("id").GetString() ?? "", root.GetProperty("value").GetSingle());
                     break;
                 case "mute":
-                    _mixer.SetMute(id, root.GetProperty("value").GetBoolean());
+                    _mixer.SetMute(root.GetProperty("id").GetString() ?? "", root.GetProperty("value").GetBoolean());
                     break;
+                case "media":
+                {
+                    var action = root.GetProperty("action").GetString() ?? "";
+                    _ = _media.ExecuteAsync(action);
+                    break;
+                }
+                case "power":
+                {
+                    if (!_allowRemotePower()) break;
+                    var action = root.GetProperty("action").GetString() ?? "";
+                    _ = Task.Run(() => PowerControlService.Execute(action));
+                    break;
+                }
             }
         }
         catch
@@ -168,16 +184,42 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private string BuildState()
+    private string BuildState(ref string lastArtHashSent)
     {
         try
         {
             var s = _mixer.Snapshot();
+            var m = _media.GetSnapshot();
+
+            // Only attach base64 artwork when the track thumbnail changes, to keep 5 Hz updates tiny.
+            string? artToSend = null;
+            if (m.Active && !string.IsNullOrEmpty(m.ArtHash) && m.ArtHash != lastArtHashSent)
+            {
+                artToSend = m.ArtBase64;
+                lastArtHashSent = m.ArtHash;
+            }
+            else if (!m.Active)
+            {
+                lastArtHashSent = "";
+            }
+
             return JsonSerializer.Serialize(new
             {
                 type = "state",
                 device = s.Device,
+                powerAllowed = _allowRemotePower(),
                 master = new { volume = Round(s.MasterVolume), mute = s.MasterMute, peak = Round(s.MasterPeak) },
+                media = new
+                {
+                    active = m.Active,
+                    app = m.App,
+                    emblem = m.Emblem,
+                    title = m.Title,
+                    artist = m.Artist,
+                    playing = m.Playing,
+                    artHash = m.ArtHash,
+                    art = artToSend
+                },
                 apps = s.Apps.Select(a => new
                 {
                     id = a.Id,

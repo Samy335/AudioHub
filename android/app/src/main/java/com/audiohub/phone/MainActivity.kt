@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -17,6 +18,7 @@ import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -36,6 +38,7 @@ class MainActivity : Activity() {
 
         const val TAB_AUDIO = 0
         const val TAB_MIXER = 1
+        const val TAB_REMOTE = 2
     }
 
     /** The views of one slider row in the mixer tab, and what the user is doing with it. */
@@ -62,8 +65,10 @@ class MainActivity : Activity() {
     private lateinit var cursor: TextView
     private lateinit var tabAudio: Button
     private lateinit var tabMixer: Button
+    private lateinit var tabRemote: Button
     private lateinit var pageAudio: View
     private lateinit var pageMixer: View
+    private lateinit var pageRemote: View
     private lateinit var sysButton: Button
     private lateinit var quietPhoneCheck: android.widget.CheckBox
     private lateinit var sysStatus: TextView
@@ -77,6 +82,32 @@ class MainActivity : Activity() {
     private lateinit var mixStatus: TextView
     private lateinit var mixHint: TextView
     private lateinit var mixerList: LinearLayout
+
+    // Remote tab (Media Player + PC Power)
+    private lateinit var remoteStatus: TextView
+    private lateinit var remoteHint: TextView
+    private lateinit var mediaEmblem: TextView
+    private lateinit var mediaEmblemGlyph: TextView
+    private lateinit var mediaArt: ImageView
+    private lateinit var mediaTitle: TextView
+    private lateinit var mediaArtist: TextView
+    private lateinit var mediaPlayState: TextView
+    private lateinit var mediaPrevBtn: Button
+    private lateinit var mediaPlayPauseBtn: Button
+    private lateinit var mediaNextBtn: Button
+    private lateinit var remoteVolPercent: TextView
+    private lateinit var remoteVolMeter: LedMeterView
+    private lateinit var remoteVolSeek: SeekBar
+    private lateinit var remoteVolMute: Button
+    private lateinit var powerHint: TextView
+    private lateinit var powerLockBtn: Button
+    private lateinit var powerSleepBtn: Button
+    private lateinit var powerShutdownBtn: Button
+    private var remoteVolDragging = false
+    private var remoteVolLastTouch = 0L
+    private var remoteVolLastSent = 0L
+    private var remoteVolMuted = false
+    private var lastArtHashBound = ""
 
     private lateinit var store: PcStore
     private var mixerClient: MixerClient? = null
@@ -115,8 +146,10 @@ class MainActivity : Activity() {
         cursor = findViewById(R.id.cursor)
         tabAudio = findViewById(R.id.tabAudio)
         tabMixer = findViewById(R.id.tabMixer)
+        tabRemote = findViewById(R.id.tabRemote)
         pageAudio = findViewById(R.id.pageAudio)
         pageMixer = findViewById(R.id.pageMixer)
+        pageRemote = findViewById(R.id.pageRemote)
         sysButton = findViewById(R.id.sysButton)
         quietPhoneCheck = findViewById(R.id.quietPhoneCheck)
         quietPhoneCheck.isChecked = store.quietPhone
@@ -135,6 +168,27 @@ class MainActivity : Activity() {
         mixStatus = findViewById(R.id.mixStatus)
         mixHint = findViewById(R.id.mixHint)
         mixerList = findViewById(R.id.mixerList)
+
+        remoteStatus = findViewById(R.id.remoteStatus)
+        remoteHint = findViewById(R.id.remoteHint)
+        mediaEmblem = findViewById(R.id.mediaEmblem)
+        mediaEmblemGlyph = findViewById(R.id.mediaEmblemGlyph)
+        mediaArt = findViewById(R.id.mediaArt)
+        mediaTitle = findViewById(R.id.mediaTitle)
+        mediaArtist = findViewById(R.id.mediaArtist)
+        mediaPlayState = findViewById(R.id.mediaPlayState)
+        mediaPrevBtn = findViewById(R.id.mediaPrevBtn)
+        mediaPlayPauseBtn = findViewById(R.id.mediaPlayPauseBtn)
+        mediaNextBtn = findViewById(R.id.mediaNextBtn)
+        remoteVolPercent = findViewById(R.id.remoteVolPercent)
+        remoteVolMeter = findViewById(R.id.remoteVolMeter)
+        remoteVolSeek = findViewById(R.id.remoteVolSeek)
+        remoteVolMute = findViewById(R.id.remoteVolMute)
+        powerHint = findViewById(R.id.powerHint)
+        powerLockBtn = findViewById(R.id.powerLockBtn)
+        powerSleepBtn = findViewById(R.id.powerSleepBtn)
+        powerShutdownBtn = findViewById(R.id.powerShutdownBtn)
+        setupRemoteControls()
 
         hostInput.setText(store.host)
         hostInput.addTextChangedListener(object : TextWatcher {
@@ -158,6 +212,7 @@ class MainActivity : Activity() {
 
         tabAudio.setOnClickListener { selectTab(TAB_AUDIO) }
         tabMixer.setOnClickListener { selectTab(TAB_MIXER) }
+        tabRemote.setOnClickListener { selectTab(TAB_REMOTE) }
         selectTab(tab)
 
         sysButton.setOnClickListener {
@@ -196,8 +251,10 @@ class MainActivity : Activity() {
         tab = selected
         pageAudio.visibility = if (selected == TAB_AUDIO) View.VISIBLE else View.GONE
         pageMixer.visibility = if (selected == TAB_MIXER) View.VISIBLE else View.GONE
+        pageRemote.visibility = if (selected == TAB_REMOTE) View.VISIBLE else View.GONE
         styleTab(tabAudio, selected == TAB_AUDIO)
         styleTab(tabMixer, selected == TAB_MIXER)
+        styleTab(tabRemote, selected == TAB_REMOTE)
     }
 
     private fun styleTab(button: Button, on: Boolean) {
@@ -215,6 +272,7 @@ class MainActivity : Activity() {
         render(pcButton, pcStatus, pcMeter, StreamState.pcRunning, StreamState.pcStatus, StreamState.pcLevel)
         renderPairing()
         if (tab == TAB_MIXER) renderMixer()
+        if (tab == TAB_REMOTE) renderRemote()
     }
 
     // ---------------------------------------------------------------- pairing
@@ -401,6 +459,183 @@ class MainActivity : Activity() {
     private fun showMute(row: MixerRow) {
         row.mute.text = if (row.muted) "[ OFF ]" else "[ ON ]"
         row.mute.alpha = if (row.muted) 0.55f else 1f
+    }
+
+    // ---------------------------------------------------------------- remote (media + power)
+
+    private fun setupRemoteControls() {
+        mediaPrevBtn.setOnClickListener { mixerClient?.sendMedia("prev") }
+        mediaPlayPauseBtn.setOnClickListener { mixerClient?.sendMedia("play_pause") }
+        mediaNextBtn.setOnClickListener { mixerClient?.sendMedia("next") }
+
+        remoteVolSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val now = SystemClock.uptimeMillis()
+                remoteVolLastTouch = now
+                remoteVolPercent.text = "$progress%"
+                if (now - remoteVolLastSent >= 40) {
+                    remoteVolLastSent = now
+                    mixerClient?.setVolume("master", progress / 100f)
+                }
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) {
+                remoteVolDragging = true
+            }
+
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                remoteVolDragging = false
+                remoteVolLastTouch = SystemClock.uptimeMillis()
+                mixerClient?.setVolume("master", bar.progress / 100f)
+            }
+        })
+
+        remoteVolMute.setOnClickListener {
+            remoteVolMuted = !remoteVolMuted
+            remoteVolLastTouch = SystemClock.uptimeMillis()
+            remoteVolMute.text = if (remoteVolMuted) "[ OFF ]" else "[ ON ]"
+            remoteVolMute.alpha = if (remoteVolMuted) 0.55f else 1f
+            mixerClient?.setMute("master", remoteVolMuted)
+        }
+
+        powerLockBtn.setOnClickListener {
+            if (!MixerState.connected || !MixerState.powerAllowed) return@setOnClickListener
+            mixerClient?.sendPower("lock")
+            toast("LOCKING PC...")
+        }
+
+        powerSleepBtn.setOnClickListener {
+            if (!MixerState.connected || !MixerState.powerAllowed) return@setOnClickListener
+            AlertDialog.Builder(this)
+                .setTitle("Sleep PC?")
+                .setMessage("Put your PC to sleep now?")
+                .setPositiveButton("SLEEP") { _, _ ->
+                    mixerClient?.sendPower("sleep")
+                    toast("PUTTING PC TO SLEEP...")
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
+        }
+
+        powerShutdownBtn.setOnClickListener {
+            if (!MixerState.connected || !MixerState.powerAllowed) return@setOnClickListener
+            AlertDialog.Builder(this)
+                .setTitle("Shut down PC?")
+                .setMessage("Shut down your PC now? Unsaved work on the PC may be lost.")
+                .setPositiveButton("SHUTDOWN") { _, _ ->
+                    mixerClient?.sendPower("shutdown")
+                    toast("SHUTTING DOWN PC...")
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
+        }
+    }
+
+    private fun renderRemote() {
+        val connected = MixerState.connected
+        val device = MixerState.device
+        remoteStatus.text = "> ${MixerState.status}" + if (connected && device.isNotEmpty()) " // ${device.uppercase()}" else ""
+        remoteStatus.setTextColor(getColor(if (connected) R.color.green else R.color.amber))
+
+        remoteHint.visibility = if (connected) View.GONE else View.VISIBLE
+        remoteHint.text = if (!store.paired) {
+            "NOT PAIRED. OPEN THE AUDIO TAB, TYPE THE CODE SHOWN ON THE PC AND TAP PAIR."
+        } else if (store.host.isEmpty()) {
+            "NO PC YET. OPEN THE AUDIO TAB AND TAP FIND PC."
+        } else {
+            "CANNOT REACH THE PC. IS AUDIO HUB OPEN AND RECEIVING?"
+        }
+
+        // Media player
+        val m = MixerState.media
+        mediaPrevBtn.isEnabled = connected
+        mediaPlayPauseBtn.isEnabled = connected
+        mediaNextBtn.isEnabled = connected
+
+        if (connected && m.active) {
+            val (emblemColor, glyph) = emblemStyle(m.emblem)
+            mediaEmblem.text = "[ ${m.app.ifEmpty { "MEDIA" }.uppercase()} ]"
+            mediaEmblem.setTextColor(emblemColor)
+            mediaEmblemGlyph.text = glyph
+            mediaEmblemGlyph.setTextColor(emblemColor)
+
+            if (m.art != null) {
+                if (m.artHash != lastArtHashBound) {
+                    mediaArt.setImageBitmap(m.art)
+                    lastArtHashBound = m.artHash
+                }
+                mediaArt.visibility = View.VISIBLE
+                mediaEmblemGlyph.visibility = View.GONE
+            } else {
+                mediaArt.visibility = View.GONE
+                mediaEmblemGlyph.visibility = View.VISIBLE
+                lastArtHashBound = ""
+            }
+
+            mediaTitle.text = m.title.ifEmpty { m.app.ifEmpty { "ACTIVE MEDIA" } }
+            mediaArtist.text = m.artist.ifEmpty { m.app.uppercase() }
+            mediaPlayState.text = if (m.playing) "> PLAYING" else "> PAUSED"
+            mediaPlayState.setTextColor(getColor(if (m.playing) R.color.green else R.color.amber))
+            mediaPlayPauseBtn.text = if (m.playing) "[ || PAUSE ]" else "[ > PLAY ]"
+        } else {
+            mediaEmblem.text = "[ NO MEDIA ]"
+            mediaEmblem.setTextColor(getColor(R.color.muted))
+            mediaEmblemGlyph.text = "♪"
+            mediaEmblemGlyph.setTextColor(getColor(R.color.muted))
+            mediaArt.visibility = View.GONE
+            mediaEmblemGlyph.visibility = View.VISIBLE
+            lastArtHashBound = ""
+            mediaTitle.text = "NOTHING PLAYING"
+            mediaArtist.text = "START A VIDEO OR SONG ON YOUR PC"
+            mediaPlayState.text = "> IDLE"
+            mediaPlayState.setTextColor(getColor(R.color.muted))
+            mediaPlayPauseBtn.text = "[ > / || ]"
+        }
+
+        // Quick PC Master Volume
+        val master = MixerState.master
+        remoteVolSeek.isEnabled = connected
+        remoteVolMute.isEnabled = connected
+        val settling = remoteVolDragging || SystemClock.uptimeMillis() - remoteVolLastTouch < 700
+        if (connected && !settling) {
+            val pct = (master.volume * 100f).roundToInt().coerceIn(0, 100)
+            remoteVolSeek.progress = pct
+            remoteVolPercent.text = "$pct%"
+            remoteVolMuted = master.mute
+            remoteVolMute.text = if (remoteVolMuted) "[ OFF ]" else "[ ON ]"
+            remoteVolMute.alpha = if (remoteVolMuted) 0.55f else 1f
+        }
+        remoteVolMeter.setLevel(if (!connected || remoteVolMuted) 0f else master.peak)
+
+        // PC Power controls
+        val canPower = connected && MixerState.powerAllowed
+        powerLockBtn.isEnabled = canPower
+        powerSleepBtn.isEnabled = canPower
+        powerShutdownBtn.isEnabled = canPower
+        powerLockBtn.alpha = if (canPower) 1f else 0.45f
+        powerSleepBtn.alpha = if (canPower) 1f else 0.45f
+        powerShutdownBtn.alpha = if (canPower) 1f else 0.45f
+        powerHint.text = when {
+            !connected -> "CONNECT TO YOUR PC TO USE POWER CONTROLS."
+            !MixerState.powerAllowed -> "REMOTE POWER CONTROL IS TURNED OFF IN PC SETTINGS."
+            else -> "LOCK TO LOGIN SCREEN, PUT THE PC TO SLEEP, OR SHUT IT DOWN REMOTELY."
+        }
+    }
+
+    private fun emblemStyle(emblem: String): Pair<Int, String> = when (emblem) {
+        "spotify" -> Color.parseColor("#1DB954") to "♫"
+        "youtube" -> Color.parseColor("#FF3333") to "▶"
+        "vlc" -> Color.parseColor("#FF8800") to "▲"
+        "netflix" -> Color.parseColor("#E50914") to "N"
+        "twitch" -> Color.parseColor("#9146FF") to "TV"
+        "soundcloud" -> Color.parseColor("#FF5500") to "☁"
+        "discord" -> Color.parseColor("#5865F2") to "D"
+        "apple" -> Color.parseColor("#FA586A") to "♪"
+        "chrome" -> Color.parseColor("#4285F4") to "◎"
+        "browser" -> Color.parseColor("#38BDF8") to "◎"
+        "video" -> Color.parseColor("#FFB000") to "▶"
+        else -> getColor(R.color.green) to "♪"
     }
 
     // ---------------------------------------------------------------- finding the PC

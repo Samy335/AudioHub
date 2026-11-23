@@ -67,8 +67,17 @@
                 style="@style/RetroTab"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginRight="8dp"
                 android:layout_weight="1"
                 android:text="[ MIXER ]" />
+
+            <Button
+                android:id="@+id/tabRemote"
+                style="@style/RetroTab"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="[ REMOTE ]" />
         </LinearLayout>
 
         <!-- Pages -->
@@ -351,6 +360,7 @@
             </ScrollView>
 
             <include layout="@layout/tab_mixer" />
+            <include layout="@layout/tab_remote" />
 
         </FrameLayout>
     </LinearLayout>
