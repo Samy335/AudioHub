@@ -32,6 +32,7 @@ class MainActivity : Activity() {
         const val PENDING_NONE = 0
         const val PENDING_SYS = 1
         const val PENDING_MIC = 2
+        const val PENDING_PC = 3
 
         const val TAB_AUDIO = 0
         const val TAB_MIXER = 1
@@ -70,6 +71,9 @@ class MainActivity : Activity() {
     private lateinit var micButton: Button
     private lateinit var micStatus: TextView
     private lateinit var micMeter: LedMeterView
+    private lateinit var pcButton: Button
+    private lateinit var pcStatus: TextView
+    private lateinit var pcMeter: LedMeterView
     private lateinit var mixStatus: TextView
     private lateinit var mixHint: TextView
     private lateinit var mixerList: LinearLayout
@@ -116,12 +120,18 @@ class MainActivity : Activity() {
         sysButton = findViewById(R.id.sysButton)
         quietPhoneCheck = findViewById(R.id.quietPhoneCheck)
         quietPhoneCheck.isChecked = store.quietPhone
-        quietPhoneCheck.setOnCheckedChangeListener { _, on -> store.quietPhone = on }
+        quietPhoneCheck.setOnCheckedChangeListener { _, on ->
+            store.quietPhone = on
+            if (StreamState.sysRunning) sendToService(StreamService.ACTION_SET_QUIET_PHONE)
+        }
         sysStatus = findViewById(R.id.sysStatus)
         sysMeter = findViewById(R.id.sysMeter)
         micButton = findViewById(R.id.micButton)
         micStatus = findViewById(R.id.micStatus)
         micMeter = findViewById(R.id.micMeter)
+        pcButton = findViewById(R.id.pcButton)
+        pcStatus = findViewById(R.id.pcStatus)
+        pcMeter = findViewById(R.id.pcMeter)
         mixStatus = findViewById(R.id.mixStatus)
         mixHint = findViewById(R.id.mixHint)
         mixerList = findViewById(R.id.mixerList)
@@ -155,6 +165,9 @@ class MainActivity : Activity() {
         }
         micButton.setOnClickListener {
             if (StreamState.micRunning) sendToService(StreamService.ACTION_STOP_MIC) else begin(PENDING_MIC)
+        }
+        pcButton.setOnClickListener {
+            if (StreamState.pcRunning) sendToService(StreamService.ACTION_STOP_PC) else begin(PENDING_PC)
         }
     }
 
@@ -199,6 +212,7 @@ class MainActivity : Activity() {
 
         render(sysButton, sysStatus, sysMeter, StreamState.sysRunning, StreamState.sysStatus, StreamState.sysLevel)
         render(micButton, micStatus, micMeter, StreamState.micRunning, StreamState.micStatus, StreamState.micLevel)
+        render(pcButton, pcStatus, pcMeter, StreamState.pcRunning, StreamState.pcStatus, StreamState.pcLevel)
         renderPairing()
         if (tab == TAB_MIXER) renderMixer()
     }
@@ -460,7 +474,13 @@ class MainActivity : Activity() {
         }
 
         pendingAction = action
-        if (hasMicPermission()) runPending() else requestAudioPermissions()
+        if (action == PENDING_PC) {
+            runPending()
+        } else if (hasMicPermission()) {
+            runPending()
+        } else {
+            requestAudioPermissions()
+        }
     }
 
     private fun hasMicPermission() =
@@ -501,6 +521,12 @@ class MainActivity : Activity() {
             PENDING_MIC -> {
                 val intent = Intent(this, StreamService::class.java)
                     .setAction(StreamService.ACTION_START_MIC)
+                    .putExtra(StreamService.EXTRA_HOST, store.host)
+                startFg(intent)
+            }
+            PENDING_PC -> {
+                val intent = Intent(this, StreamService::class.java)
+                    .setAction(StreamService.ACTION_START_PC)
                     .putExtra(StreamService.EXTRA_HOST, store.host)
                 startFg(intent)
             }

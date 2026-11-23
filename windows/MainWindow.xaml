@@ -35,7 +35,7 @@
                 <TextBlock Text="AUDIO HUB" Style="{StaticResource Title}"/>
                 <TextBlock x:Name="BlinkCursor" Text="_" Style="{StaticResource Title}"/>
             </StackPanel>
-            <TextBlock Text="PC LINK // V2.0" Style="{StaticResource Label}" Margin="0,2,0,0"/>
+            <TextBlock Text="PC LINK // V2.1 · AES-256" Style="{StaticResource Label}" Margin="0,2,0,0"/>
             <Rectangle Height="3" Fill="{StaticResource GreenDimBrush}" Margin="0,14,0,16"/>
             <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="TabBluetooth" Content="[ BLUETOOTH ]" GroupName="tabs" IsChecked="True"
@@ -128,6 +128,7 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <Ellipse x:Name="LightListen" Grid.Row="0" Width="18" Height="18" Margin="0,0,14,12"
@@ -145,10 +146,15 @@
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="MICROPHONE" Style="{StaticResource Label}" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="DetailMic" Grid.Row="2" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,12"/>
 
-                                <Ellipse x:Name="LightMixer" Grid.Row="3" Width="18" Height="18" Margin="0,0,14,4"
+                                <Ellipse x:Name="LightPcAudio" Grid.Row="3" Width="18" Height="18" Margin="0,0,14,12"
                                          Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock Grid.Row="3" Grid.Column="1" Text="VOLUME MIXER" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailMixer" Grid.Row="3" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,4"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="PC > PHONE" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="DetailPcAudio" Grid.Row="3" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,12"/>
+
+                                <Ellipse x:Name="LightMixer" Grid.Row="4" Width="18" Height="18" Margin="0,0,14,4"
+                                         Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="VOLUME MIXER" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="DetailMixer" Grid.Row="4" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,4"/>
                             </Grid>
 
                             <c:LedMeter x:Name="LevelBar" Margin="0,14,0,8" Height="20"/>
@@ -157,6 +163,8 @@
                             <DockPanel Margin="0,0,0,12">
                                 <TextBlock Text="VOLUME" DockPanel.Dock="Left" Style="{StaticResource Label}"
                                            VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                <TextBlock x:Name="VolumePercentText" Text="80%" DockPanel.Dock="Right" Style="{StaticResource Label}"
+                                           VerticalAlignment="Center" Margin="12,0,0,0" Width="40" TextAlignment="Right"/>
                                 <Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="0.8"
                                         Style="{StaticResource RetroSlider}"
                                         VerticalAlignment="Center" ValueChanged="Volume_Changed"/>
@@ -287,6 +295,18 @@
                                                Text="AUDIO HUB STARTS HIDDEN IN THE TRAY WHEN YOU SIGN IN."/>
                                 </StackPanel>
                             </CheckBox>
+
+                            <TextBlock Text="WI-FI AUDIO LATENCY MODE" Style="{StaticResource Label}" Margin="0,12,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <RadioButton x:Name="LatencyLowRadio" Content="[ LOW ]" GroupName="latency"
+                                             Style="{StaticResource TabButton}" Click="Latency_Click"/>
+                                <RadioButton x:Name="LatencyBalancedRadio" Content="[ BALANCED ]" GroupName="latency"
+                                             Style="{StaticResource TabButton}" Click="Latency_Click"/>
+                                <RadioButton x:Name="LatencyStableRadio" Content="[ STABLE ]" GroupName="latency"
+                                             Style="{StaticResource TabButton}" Click="Latency_Click"/>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Dim}" Margin="0,0,0,14"
+                                       Text="LOW FAVORS MINIMAL DELAY ON STRONG 5 GHZ WI-FI; STABLE PREVENTS DROPOUTS ON BUSY NETWORKS. APPLIES TO NEW STREAMS."/>
 
                             <TextBlock x:Name="SettingsMessage" Foreground="{StaticResource RedBrush}"
                                        TextWrapping="Wrap" Margin="0,0,0,8"/>

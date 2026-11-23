@@ -44,8 +44,11 @@ object PcAuth {
         return name
     }
 
-    /** Runs the handshake for a phone that is already paired. Throws [Refused] if the PC says no. */
-    fun authenticate(socket: Socket, store: PcStore) {
+    /**
+     * Runs the handshake for a phone that is already paired and returns the derived 32-byte
+     * per-session encryption key. Throws [Refused] if the PC says no.
+     */
+    fun authenticate(socket: Socket, store: PcStore): ByteArray {
         val key = store.key ?: throw Refused()
         val input = socket.getInputStream()
         val output = socket.getOutputStream()
@@ -60,6 +63,7 @@ object PcAuth {
         val status = input.read()
         if (status != 1) throw Refused()
         skipName(input)
+        return hmac(key, "BAH-ENC".toByteArray(Charsets.US_ASCII) + nonce + id)
     }
 
     /** Pairs with the PC using the 6-digit code shown on it. Blocking: call from a background thread. */

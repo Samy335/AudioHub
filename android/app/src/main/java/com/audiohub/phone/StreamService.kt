@@ -35,6 +35,9 @@ class StreamService : Service() {
         const val ACTION_STOP_SYS = "com.audiohub.phone.STOP_SYS"
         const val ACTION_START_MIC = "com.audiohub.phone.START_MIC"
         const val ACTION_STOP_MIC = "com.audiohub.phone.STOP_MIC"
+        const val ACTION_START_PC = "com.audiohub.phone.START_PC"
+        const val ACTION_STOP_PC = "com.audiohub.phone.STOP_PC"
+        const val ACTION_SET_QUIET_PHONE = "com.audiohub.phone.SET_QUIET_PHONE"
         const val ACTION_STOP_ALL = "com.audiohub.phone.STOP_ALL"
 
         const val EXTRA_HOST = "host"
@@ -51,8 +54,10 @@ class StreamService : Service() {
 
     private var sysOn = false
     private var micOn = false
+    private var pcOn = false
     private var sysStreamer: PcmStreamer? = null
     private var micStreamer: PcmStreamer? = null
+    private var pcPlayer: PcAudioPlayer? = null
     private var projection: MediaProjection? = null
 
     private val store by lazy { PcStore(this) }
@@ -67,11 +72,15 @@ class StreamService : Service() {
         when (intent?.action) {
             ACTION_START_SYS -> startSystem(intent)
             ACTION_START_MIC -> startMic(intent)
+            ACTION_START_PC -> startPcAudio(intent)
             ACTION_STOP_SYS -> stopSystem()
             ACTION_STOP_MIC -> stopMic()
+            ACTION_STOP_PC -> stopPcAudio()
+            ACTION_SET_QUIET_PHONE -> applyQuietPhoneLive()
             ACTION_STOP_ALL -> {
                 stopSystem()
                 stopMic()
+                stopPcAudio()
             }
         }
         return START_NOT_STICKY
@@ -80,11 +89,13 @@ class StreamService : Service() {
     override fun onDestroy() {
         sysStreamer?.stop()
         micStreamer?.stop()
+        pcPlayer?.stop()
         restorePhoneVolume()
         releaseProjection()
         releaseLocks()
         StreamState.sysRunning = false
         StreamState.micRunning = false
+        StreamState.pcRunning = false
         super.onDestroy()
     }
 
@@ -166,7 +177,7 @@ class StreamService : Service() {
             host = host.trim(),
             port = PORT,
             store = store,
-            magic = "BAH1",
+            magic = "BAE1",
             sampleRate = SAMPLE_RATE,
             channels = 2,
             createRecord = { buildPlaybackRecord(config) },
@@ -219,6 +230,12 @@ class StreamService : Service() {
         restorePhoneVolume()
         releaseProjection()
         updateForeground()
+    }
+
+    /** Applies the "mute phone speaker" checkbox immediately while streaming. */
+    private fun applyQuietPhoneLive() {
+        if (!sysOn) return
+        if (store.quietPhone) silencePhoneIfWanted() else restorePhoneVolume()
     }
 
     /** Optional: turns the phone's media volume to 0 so sound only comes out of the PC. */
@@ -275,7 +292,7 @@ class StreamService : Service() {
             host = host.trim(),
             port = PORT,
             store = store,
-            magic = "BAM1",
+            magic = "BAM2",
             sampleRate = SAMPLE_RATE,
             channels = 1,
             createRecord = { buildMicRecord() },
@@ -318,10 +335,56 @@ class StreamService : Service() {
         updateForeground()
     }
 
+    // ---------------------------------------------------------------- PC audio -> phone
+
+    private fun startPcAudio(intent: Intent) {
+        if (pcPlayer != null) return
+
+        pcOn = true
+        updateForeground()
+
+        val host = intent.getStringExtra(EXTRA_HOST)
+        if (!store.paired) {
+            StreamState.pcStatus = "NOT PAIRED - ENTER THE PC CODE"
+            stopPcAudio()
+            return
+        }
+
+        if (host.isNullOrBlank()) {
+            StreamState.pcStatus = "NO ADDRESS"
+            stopPcAudio()
+            return
+        }
+
+        val player = PcAudioPlayer(
+            host = host.trim(),
+            port = PORT,
+            store = store,
+            rediscover = { rediscoverHost() },
+            onStatus = { StreamState.pcStatus = it },
+            onLevel = { StreamState.pcLevel = it },
+            onFinished = { finished -> main.post { if (pcPlayer === finished) stopPcAudio() } }
+        )
+        pcPlayer = player
+        StreamState.pcRunning = true
+        StreamState.pcStatus = "CONNECTING..."
+        player.start()
+    }
+
+    private fun stopPcAudio() {
+        val player = pcPlayer
+        pcPlayer = null
+        pcOn = false
+        StreamState.pcRunning = false
+        StreamState.pcLevel = 0f
+        player?.stop()
+        updateForeground()
+    }
+
     // ---------------------------------------------------------------- foreground + locks
 
     private fun updateForeground() {
-        if (!sysOn && !micOn) {
+        if (!sysOn && !micOn && !pcOn) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             releaseLocks()
             stopSelf()
@@ -332,17 +395,18 @@ class StreamService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             if (sysOn) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
             if (micOn) type = type or 128 // FOREGROUND_SERVICE_TYPE_MICROPHONE (Android 11+)
+            if (pcOn) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         }
 
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
                 startForeground(NOTIFICATION_ID, buildNotification(), type)
-            Build.VERSION.SDK_INT == Build.VERSION_CODES.Q ->
-                // The microphone service type only exists from Android 11.
-                startForeground(
-                    NOTIFICATION_ID, buildNotification(),
-                    if (sysOn) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
-                )
+            Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
+                var qType = 0
+                if (sysOn) qType = qType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                if (pcOn) qType = qType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                startForeground(NOTIFICATION_ID, buildNotification(), qType)
+            }
             else -> startForeground(NOTIFICATION_ID, buildNotification())
         }
         acquireLocks()
@@ -362,9 +426,16 @@ class StreamService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
 
+        val stopAll = PendingIntent.getService(
+            this, 1,
+            Intent(this, StreamService::class.java).setAction(ACTION_STOP_ALL),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
         val what = listOfNotNull(
             if (sysOn) "phone audio" else null,
-            if (micOn) "microphone" else null
+            if (micOn) "microphone" else null,
+            if (pcOn) "PC audio" else null
         ).joinToString(" + ")
 
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -376,10 +447,11 @@ class StreamService : Service() {
 
         return builder
             .setContentTitle("Audio Hub")
-            .setContentText("Sending $what to your PC")
+            .setContentText("Active: $what")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(open)
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "STOP ALL", stopAll).build())
             .build()
     }
 

@@ -16,6 +16,12 @@ public sealed class AppSettings
     /// <summary>Output device that receives the phone microphone (the virtual cable).</summary>
     public string? MicDeviceId { get; set; }
 
+    /// <summary>Saved Wi-Fi phone audio playback volume (0.0 to 1.0).</summary>
+    public float AudioVolume { get; set; } = 0.8f;
+
+    /// <summary>Wi-Fi audio buffering profile: "Low", "Balanced", or "Stable".</summary>
+    public string LatencyMode { get; set; } = "Balanced";
+
     /// <summary>Phones that were paired with a code. Only these can connect.</summary>
     public List<TrustedDevice> TrustedDevices { get; set; } = new();
 

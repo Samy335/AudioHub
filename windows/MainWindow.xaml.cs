@@ -44,7 +44,13 @@ public partial class MainWindow : Window
         DeviceList.ItemsSource = _devices;
         MicDeviceList.ItemsSource = _outputs;
         AddressText.Text = FormatAddresses();
+        VolumeSlider.Value = Math.Clamp(_settings.AudioVolume, 0f, 1f);
         _wifi.Volume = (float)VolumeSlider.Value;
+        VolumePercentText.Text = $"{(int)Math.Round(VolumeSlider.Value * 100)}%";
+        _wifi.LatencyMode = _settings.LatencyMode;
+        LatencyLowRadio.IsChecked = _settings.LatencyMode == "Low";
+        LatencyStableRadio.IsChecked = _settings.LatencyMode == "Stable";
+        LatencyBalancedRadio.IsChecked = _settings.LatencyMode != "Low" && _settings.LatencyMode != "Stable";
 
         CloseToTrayCheck.IsChecked = _settings.CloseToTray;
         AutoStartCheck.IsChecked = _settings.AutoStartReceiving;
@@ -73,6 +79,7 @@ public partial class MainWindow : Window
             {
                 "audio" => (LightAudio, DetailAudio, GreenBrush),
                 "mic" => (LightMic, DetailMic, GreenBrush),
+                "pc-audio" => (LightPcAudio, DetailPcAudio, GreenBrush),
                 _ => (LightMixer, DetailMixer, GreenBrush)
             };
             SetLight(light, text != null, brush);
@@ -86,7 +93,7 @@ public partial class MainWindow : Window
         _codeTimer.Start();
 
         DetailListen.Text = "STOPPED";
-        DetailAudio.Text = DetailMic.Text = DetailMixer.Text = "NOT CONNECTED";
+        DetailAudio.Text = DetailMic.Text = DetailPcAudio.Text = DetailMixer.Text = "NOT CONNECTED";
         BtStatusLine.Text = "NOT CONNECTED";
         UpdateBtButton();
 
@@ -233,6 +240,16 @@ public partial class MainWindow : Window
                 Color = ((SolidColorBrush)onBrush).Color, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.9
             }
             : null;
+    }
+
+    private void Latency_Click(object sender, RoutedEventArgs e)
+    {
+        var mode = LatencyLowRadio.IsChecked == true ? "Low"
+            : LatencyStableRadio.IsChecked == true ? "Stable"
+            : "Balanced";
+        _settings.LatencyMode = mode;
+        _wifi.LatencyMode = mode;
+        _settings.Save();
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e)
@@ -399,7 +416,15 @@ public partial class MainWindow : Window
 
     private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        _wifi.Volume = (float)e.NewValue;
+        if (_wifi == null) return;
+        float vol = (float)e.NewValue;
+        _wifi.Volume = vol;
+        if (VolumePercentText != null) VolumePercentText.Text = $"{(int)Math.Round(vol * 100)}%";
+        if (IsLoaded)
+        {
+            _settings.AudioVolume = vol;
+            _settings.Save();
+        }
     }
 
     private static string FormatAddresses()

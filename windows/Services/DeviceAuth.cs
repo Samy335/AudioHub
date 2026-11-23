@@ -17,7 +17,7 @@ public enum CodeState { None, Active, Expired, Locked }
 
 public sealed record CodeInfo(CodeState State, string? Code, DateTime ExpiresUtc);
 
-public sealed record AuthResult(bool Accepted, string DeviceName, bool JustPaired)
+public sealed record AuthResult(bool Accepted, string DeviceName, bool JustPaired, string DeviceId = "", byte[]? SessionKey = null)
 {
     public static readonly AuthResult Denied = new(false, "", false);
 }
@@ -62,6 +62,9 @@ public sealed class DeviceAuth
     /// <summary>A connection was refused (the sender's address).</summary>
     public event Action<string>? Refused;
 
+    /// <summary>A paired device was forgotten (its hex device ID); active sessions for it should close.</summary>
+    public event Action<string>? DeviceForgotten;
+
     // ------------------------------------------------------------------ code and devices
 
     public string GenerateCode()
@@ -105,6 +108,7 @@ public sealed class DeviceAuth
             _settings.TrustedDevices.RemoveAll(d => d.Id == id);
             _settings.Save();
         }
+        DeviceForgotten?.Invoke(id);
         Changed?.Invoke();
     }
 
@@ -164,8 +168,11 @@ public sealed class DeviceAuth
         var expected = HMACSHA256.HashData(key, Concat(Ascii("BAH-AUTH"), serverNonce, deviceId));
         if (!CryptographicOperations.FixedTimeEquals(expected, mac)) return await RefuseAsync(stream, 0, ct);
 
+        // Per-session 32-byte key for optional AES-256-GCM stream encryption (never sent over the wire).
+        var sessionKey = HMACSHA256.HashData(key, Concat(Ascii("BAH-ENC"), serverNonce, deviceId));
+
         await ReplyAsync(stream, 1, Environment.MachineName, ct);
-        return new AuthResult(true, device.Name, false);
+        return new AuthResult(true, device.Name, false, id, sessionKey);
     }
 
     private async Task<AuthResult> PairAsync(

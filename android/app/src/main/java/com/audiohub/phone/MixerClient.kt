@@ -98,6 +98,7 @@ class MixerClient(
             try {
                 val sock = Socket()
                 sock.tcpNoDelay = true
+                sock.keepAlive = true
                 sock.connect(InetSocketAddress(host, PORT), 2500)
                 sock.soTimeout = 5000 // the PC sends several updates per second; silence means the link died
                 socket = sock

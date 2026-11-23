@@ -26,6 +26,8 @@ public sealed class ControlServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly MixerService _mixer = new();
     private readonly DeviceAuth _auth;
+    private readonly object _sessionsLock = new();
+    private readonly List<(string DeviceId, CancellationTokenSource Cts)> _sessions = new();
 
     /// <summary>A paired phone connected (true) or left (false). The text names the phone.</summary>
     public event Action<string, bool>? ClientChanged;
@@ -33,9 +35,23 @@ public sealed class ControlServer : IDisposable
     public ControlServer(DeviceAuth auth)
     {
         _auth = auth;
+        _auth.DeviceForgotten += OnDeviceForgotten;
         _listener = new TcpListener(IPAddress.Any, Port);
         _listener.Start();
         _ = Task.Run(AcceptLoopAsync);
+    }
+
+    private void OnDeviceForgotten(string deviceId)
+    {
+        List<CancellationTokenSource> toCancel;
+        lock (_sessionsLock)
+        {
+            toCancel = _sessions.Where(s => s.DeviceId == deviceId).Select(s => s.Cts).ToList();
+        }
+        foreach (var cts in toCancel)
+        {
+            try { cts.Cancel(); } catch { }
+        }
     }
 
     private async Task AcceptLoopAsync()
@@ -59,11 +75,14 @@ public sealed class ControlServer : IDisposable
     private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
         string? label = null;
+        CancellationTokenSource? sessionCts = null;
+        (string DeviceId, CancellationTokenSource Cts)? sessionEntry = null;
         try
         {
             using (client)
             {
                 client.NoDelay = true;
+                try { client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true); } catch { }
                 var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "unknown";
                 var stream = client.GetStream();
 
@@ -71,19 +90,24 @@ public sealed class ControlServer : IDisposable
                 var auth = await _auth.AuthenticateAsync(stream, remote, ct);
                 if (!auth.Accepted || auth.JustPaired) return;
 
+                sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                sessionEntry = (auth.DeviceId, sessionCts);
+                lock (_sessionsLock) _sessions.Add(sessionEntry.Value);
+                var sessionToken = sessionCts.Token;
+
                 label = $"{auth.DeviceName} · {remote}";
                 ClientChanged?.Invoke(label, true);
 
                 using var reader = new StreamReader(stream, Encoding.UTF8);
 
                 // Commands arrive on their own task; this loop only sends state, so writes never overlap.
-                var commands = ReadCommandsAsync(reader, ct);
+                var commands = ReadCommandsAsync(reader, sessionToken);
 
-                while (!ct.IsCancellationRequested && !commands.IsCompleted)
+                while (!sessionToken.IsCancellationRequested && !commands.IsCompleted)
                 {
                     var bytes = Encoding.UTF8.GetBytes(BuildState() + "\n");
-                    await stream.WriteAsync(bytes, ct);
-                    await Task.Delay(200, ct);
+                    await stream.WriteAsync(bytes, sessionToken);
+                    await Task.Delay(200, sessionToken);
                 }
             }
         }
@@ -94,6 +118,11 @@ public sealed class ControlServer : IDisposable
         }
         finally
         {
+            if (sessionEntry != null)
+            {
+                lock (_sessionsLock) _sessions.Remove(sessionEntry.Value);
+            }
+            sessionCts?.Dispose();
             if (label != null) ClientChanged?.Invoke(label, false);
         }
     }
@@ -170,7 +199,9 @@ public sealed class ControlServer : IDisposable
 
     public void Dispose()
     {
+        _auth.DeviceForgotten -= OnDeviceForgotten;
         _cts.Cancel();
         try { _listener.Stop(); } catch { /* already stopped */ }
+        _mixer.Dispose();
     }
 }

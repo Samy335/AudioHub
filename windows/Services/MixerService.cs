@@ -14,7 +14,7 @@ public sealed record MixerSnapshot(
 /// volume of every app that is playing sound (like the built-in Volume Mixer or EarTrumpet).
 /// Sessions of the same program (for example all Chrome processes) are grouped into one entry.
 /// </summary>
-public sealed class MixerService
+public sealed class MixerService : IDisposable
 {
     public const string MasterId = "master";
 
@@ -113,9 +113,24 @@ public sealed class MixerService
     private MMDevice GetDevice()
     {
         var current = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-        if (_device != null && _device.ID == current.ID) return _device;
+        if (_device != null && _device.ID == current.ID)
+        {
+            current.Dispose();
+            return _device;
+        }
+        _device?.Dispose();
         _device = current;
         return current;
+    }
+
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _device?.Dispose();
+            _device = null;
+            _enumerator.Dispose();
+        }
     }
 
     private static IEnumerable<AudioSessionControl> EnumerateSessions(MMDevice device)

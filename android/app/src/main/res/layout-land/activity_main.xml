@@ -50,7 +50,7 @@
                     style="@style/RetroLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PHONE LINK // V1.1" />
+                    android:text="PHONE LINK // V2.0 · AES-256" />
             </LinearLayout>
 
             <Button
@@ -238,7 +238,7 @@
                                 android:layout_marginTop="12dp"
                                 android:buttonTint="@color/green"
                                 android:fontFamily="monospace"
-                                android:text="MUTE PHONE SPEAKER WHILE STREAMING (APPLIES ON NEXT START)"
+                                android:text="MUTE PHONE SPEAKER WHILE STREAMING"
                                 android:textColor="@color/text"
                                 android:textSize="12sp" />
 
@@ -298,6 +298,55 @@
                                 android:layout_marginTop="12dp"
                                 android:text="[ START ]" />
                         </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- [4] PC Audio -> Phone (Wireless Headphones) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="@drawable/retro_panel"
+                        android:orientation="vertical"
+                        android:paddingLeft="16dp"
+                        android:paddingTop="16dp"
+                        android:paddingRight="21dp"
+                        android:paddingBottom="21dp">
+
+                        <TextView
+                            style="@style/RetroHeading"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="[4] PC AUDIO > PHONE" />
+
+                        <TextView
+                            style="@style/RetroBody"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="LISTEN TO YOUR PC'S SOUND ON THIS PHONE (WIRELESS HEADPHONES MODE, AES-256 ENCRYPTED)." />
+
+                        <com.audiohub.phone.LedMeterView
+                            android:id="@+id/pcMeter"
+                            android:layout_width="match_parent"
+                            android:layout_height="20dp"
+                            android:layout_marginTop="14dp" />
+
+                        <TextView
+                            android:id="@+id/pcStatus"
+                            style="@style/RetroLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="> IDLE" />
+
+                        <Button
+                            android:id="@+id/pcButton"
+                            style="@style/RetroButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="[ START ]" />
                     </LinearLayout>
 
                 </LinearLayout>

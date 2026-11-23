@@ -1,8 +1,11 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Threading.Channels;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -12,39 +15,57 @@ namespace AudioHub.Services;
 public sealed record OutputDeviceInfo(string Id, string Name);
 
 /// <summary>
-/// Receives raw PCM audio over TCP and plays it. Several phones/streams can connect at once.
-/// Every connection first goes through the pairing handshake (see <see cref="DeviceAuth"/>); only paired
-/// phones are accepted.
+/// Receives raw or AES-256-GCM encrypted PCM audio over TCP (port 5530) and plays it,
+/// and also streams PC loopback audio back to paired phones (Wireless Headphones mode).
+///
+/// Every connection first goes through the pairing handshake (see <see cref="DeviceAuth"/>).
 ///
 /// After the handshake (all little-endian):
-///   bytes 0-3   magic: "BAH1" = phone audio (played on the default speakers)
-///                      "BAM1" = phone microphone (played on the output device chosen for the mic)
-///   bytes 4-7   sample rate (int32)      e.g. 48000
-///   bytes 8-9   channels (int16)         1 or 2
-///   bytes 10-11 bits per sample (int16)  16
-///   then        raw interleaved PCM until the sender disconnects
+///   Phone -> PC (12-byte header, then audio):
+///     "BAH1" = phone audio (raw PCM)
+///     "BAE1" = phone audio (AES-256-GCM framed PCM)
+///     "BAM1" = phone microphone (raw PCM)
+///     "BAM2" = phone microphone (AES-256-GCM framed PCM)
+///     bytes 4-7   sample rate (int32)      e.g. 48000
+///     bytes 8-9   channels (int16)         1 or 2
+///     bytes 10-11 bits per sample (int16)  16
+///
+///   PC -> Phone (phone sends 4-byte magic, PC replies 12-byte header then audio):
+///     "BAP1" = PC loopback audio (raw PCM)
+///     "BAP2" = PC loopback audio (AES-256-GCM framed PCM)
 /// </summary>
 public sealed class WifiAudioReceiver : IDisposable
 {
     public const int Port = 5530;
 
-    private const uint MagicAudio = 0x31484142; // bytes 'B','A','H','1'
-    private const uint MagicMic = 0x314D4142;   // bytes 'B','A','M','1'
+    private const uint MagicAudio = 0x31484142;      // 'B','A','H','1'
+    private const uint MagicAudioEnc = 0x31454142;   // 'B','A','E','1'
+    private const uint MagicMic = 0x314D4142;        // 'B','A','M','1'
+    private const uint MagicMicEnc = 0x324D4142;     // 'B','A','M','2'
+    private const uint MagicPcAudio = 0x31504142;    // 'B','A','P','1'
+    private const uint MagicPcAudioEnc = 0x32504142; // 'B','A','P','2'
 
     private const string WaitingAudio = "Waiting for a device…";
     private const string WaitingMic = "Waiting for phone microphone…";
 
     private readonly DeviceAuth _auth;
     private readonly Dictionary<string, List<string>> _peers = new();
+    private readonly object _volumeLock = new();
+    private readonly List<VolumeSampleProvider> _volumeProviders = new();
+    private readonly object _sessionsLock = new();
+    private readonly List<(string DeviceId, CancellationTokenSource Cts)> _sessions = new();
 
     private TcpListener? _listener;
     private DiscoveryResponder? _discovery;
     private ControlServer? _control;
     private CancellationTokenSource? _cts;
-    private volatile VolumeSampleProvider? _volumeProvider;
     private float _volume = 0.8f;
 
-    public WifiAudioReceiver(DeviceAuth auth) => _auth = auth;
+    public WifiAudioReceiver(DeviceAuth auth)
+    {
+        _auth = auth;
+        _auth.DeviceForgotten += OnDeviceForgotten;
+    }
 
     public event Action<string>? StatusChanged;
     public event Action<float>? LevelChanged;
@@ -53,13 +74,16 @@ public sealed class WifiAudioReceiver : IDisposable
     public event Action<bool>? ListeningChanged;
 
     /// <summary>
-    /// Which phones are connected over Wi-Fi. Kind is "audio", "mic" or "mixer"; the text lists the phones,
-    /// or is null when none is connected.
+    /// Which phones are connected over Wi-Fi. Kind is "audio", "mic", "mixer" or "pc-audio";
+    /// the text lists the phones, or is null when none is connected.
     /// </summary>
     public event Action<string, string?>? ConnectionChanged;
 
     /// <summary>Output device (usually a virtual audio cable) that receives the phone microphone.</summary>
     public string? MicOutputDeviceId { get; set; }
+
+    /// <summary>Buffering profile: "Low", "Balanced", or "Stable".</summary>
+    public string LatencyMode { get; set; } = "Balanced";
 
     public bool IsListening => _listener != null;
 
@@ -69,8 +93,10 @@ public sealed class WifiAudioReceiver : IDisposable
         set
         {
             _volume = Math.Clamp(value, 0f, 1f);
-            var provider = _volumeProvider;
-            if (provider != null) provider.Volume = _volume;
+            lock (_volumeLock)
+            {
+                foreach (var provider in _volumeProviders) provider.Volume = _volume;
+            }
         }
     }
 
@@ -137,12 +163,29 @@ public sealed class WifiAudioReceiver : IDisposable
         _control = null;
 
         lock (_peers) _peers.Clear();
-        foreach (var kind in new[] { "audio", "mic", "mixer" }) ConnectionChanged?.Invoke(kind, null);
+        foreach (var kind in new[] { "audio", "mic", "mixer", "pc-audio" }) ConnectionChanged?.Invoke(kind, null);
 
         ListeningChanged?.Invoke(false);
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        _auth.DeviceForgotten -= OnDeviceForgotten;
+        Stop();
+    }
+
+    private void OnDeviceForgotten(string deviceId)
+    {
+        List<CancellationTokenSource> toCancel;
+        lock (_sessionsLock)
+        {
+            toCancel = _sessions.Where(s => s.DeviceId == deviceId).Select(s => s.Cts).ToList();
+        }
+        foreach (var cts in toCancel)
+        {
+            try { cts.Cancel(); } catch { }
+        }
+    }
 
     private void Track(string kind, string label, bool on)
     {
@@ -169,7 +212,7 @@ public sealed class WifiAudioReceiver : IDisposable
             catch (ObjectDisposedException) { break; }
             catch (SocketException) { break; }
 
-            // Every connection gets its own session so audio and microphone can run together.
+            // Every connection gets its own session so audio, mic, and PC-to-phone can run together.
             _ = Task.Run(() => HandleClientAsync(client, ct));
         }
     }
@@ -180,16 +223,30 @@ public sealed class WifiAudioReceiver : IDisposable
         else StatusChanged?.Invoke(text);
     }
 
+    private (int prebufferMs, int maxLatencyMs, int wasapiMs) GetLatencyProfile(bool mic)
+    {
+        return LatencyMode switch
+        {
+            "Low" => mic ? (30, 110, 20) : (45, 140, 30),
+            "Stable" => mic ? (90, 280, 50) : (160, 420, 80),
+            _ => mic ? (50, 180, 35) : (85, 250, 50) // Balanced
+        };
+    }
+
     private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
         bool? isMic = null;
         string? trackKind = null;
         string trackLabel = "";
+        CancellationTokenSource? sessionCts = null;
+        (string DeviceId, CancellationTokenSource Cts)? sessionEntry = null;
+
         try
         {
             using (client)
             {
                 client.NoDelay = true;
+                try { client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true); } catch { }
                 var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "unknown";
                 var stream = client.GetStream();
 
@@ -197,19 +254,46 @@ public sealed class WifiAudioReceiver : IDisposable
                 var auth = await _auth.AuthenticateAsync(stream, remote, ct);
                 if (!auth.Accepted || auth.JustPaired) return;
 
-                // ---- Header ----
-                var header = new byte[12];
-                if (!await ReadExactAsync(stream, header, ct)) return;
+                sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                sessionEntry = (auth.DeviceId, sessionCts);
+                lock (_sessionsLock) _sessions.Add(sessionEntry.Value);
+                var sessionToken = sessionCts.Token;
 
-                uint magic = BitConverter.ToUInt32(header, 0);
-                if (magic != MagicAudio && magic != MagicMic)
+                // ---- Read 4-byte magic first (PC->Phone uses 4 bytes; Phone->PC uses 12-byte header) ----
+                var magicBytes = new byte[4];
+                if (!await ReadExactAsync(stream, magicBytes, sessionToken)) return;
+                uint magic = BitConverter.ToUInt32(magicBytes, 0);
+
+                if (magic == MagicPcAudio || magic == MagicPcAudioEnc)
+                {
+                    bool enc = magic == MagicPcAudioEnc;
+                    trackKind = "pc-audio";
+                    trackLabel = $"{auth.DeviceName} · {remote}" + (enc ? " [AES]" : "");
+                    Track(trackKind, trackLabel, true);
+                    await StreamPcAudioToPhoneAsync(stream, magicBytes, enc, auth.SessionKey, sessionToken);
+                    return;
+                }
+
+                if (magic != MagicAudio && magic != MagicAudioEnc && magic != MagicMic && magic != MagicMicEnc)
                 {
                     StatusChanged?.Invoke($"Ignored an unknown sender at {remote}");
                     return;
                 }
 
-                bool mic = magic == MagicMic;
+                bool encrypted = magic == MagicAudioEnc || magic == MagicMicEnc;
+                bool mic = magic == MagicMic || magic == MagicMicEnc;
                 isMic = mic;
+
+                if (encrypted && auth.SessionKey == null)
+                {
+                    Report(mic, "Encryption key unavailable for session.");
+                    return;
+                }
+
+                // ---- Remaining 8 bytes of the 12-byte header ----
+                var header = new byte[12];
+                Buffer.BlockCopy(magicBytes, 0, header, 0, 4);
+                if (!await ReadExactAsync(stream, header, 4, 8, sessionToken)) return;
 
                 int rate = BitConverter.ToInt32(header, 4);
                 int channels = BitConverter.ToInt16(header, 8);
@@ -221,9 +305,7 @@ public sealed class WifiAudioReceiver : IDisposable
                     return;
                 }
 
-                // The microphone favours low delay; music favours smoothness.
-                int prebufferMs = mic ? 60 : 100;
-                int maxLatencyMs = mic ? 200 : 300;
+                var (prebufferMs, maxLatencyMs, wasapiMs) = GetLatencyProfile(mic);
 
                 var format = new WaveFormat(rate, bits, channels);
                 var buffer = new BufferedWaveProvider(format)
@@ -238,21 +320,31 @@ public sealed class WifiAudioReceiver : IDisposable
 
                 var volumeProvider = new VolumeSampleProvider(source) { Volume = mic ? 1.0f : _volume };
 
-                using var output = CreateOutput(mic, text => Report(mic, text));
+                using var output = CreateOutput(mic, wasapiMs, text => Report(mic, text));
                 if (output == null) return;
 
                 output.Init(volumeProvider.ToWaveProvider());
-                if (!mic) _volumeProvider = volumeProvider;
+                if (!mic)
+                {
+                    lock (_volumeLock) _volumeProviders.Add(volumeProvider);
+                }
 
                 trackKind = mic ? "mic" : "audio";
-                trackLabel = $"{auth.DeviceName} · {remote}";
+                trackLabel = $"{auth.DeviceName} · {remote}" + (encrypted ? " [AES]" : "");
                 Track(trackKind, trackLabel, true);
 
-                Report(mic, $"{(mic ? "Microphone" : "Receiving")} from {remote} · {rate / 1000.0:0.#} kHz {(channels == 2 ? "stereo" : "mono")}");
+                var encTag = encrypted ? " · AES-256" : "";
+                Report(mic, $"{(mic ? "Microphone" : "Receiving")} from {remote} · {rate / 1000.0:0.#} kHz {(channels == 2 ? "stereo" : "mono")}{encTag}");
 
-                // ---- Audio ----
+                // ---- Audio loop ----
                 int blockAlign = format.BlockAlign;
-                var data = new byte[16384 + blockAlign];
+                var data = new byte[65536 + blockAlign];
+                byte[]? lenBuf = encrypted ? new byte[4] : null;
+                byte[]? cipherBuf = encrypted ? new byte[65536 + StreamCrypto.TagSize] : null;
+                byte[]? plainBuf = encrypted ? new byte[65536] : null;
+                using var crypto = encrypted ? new StreamCrypto(auth.SessionKey!, 1, header) : null;
+
+                var trimScratch = new byte[16384];
                 int carry = 0; // bytes of an incomplete frame left over from the previous read
                 bool playing = false;
                 var meterClock = Stopwatch.StartNew();
@@ -260,10 +352,20 @@ public sealed class WifiAudioReceiver : IDisposable
 
                 try
                 {
-                    while (!ct.IsCancellationRequested)
+                    while (!sessionToken.IsCancellationRequested)
                     {
-                        int read = await stream.ReadAsync(data.AsMemory(carry, 16384), ct);
-                        if (read == 0) break; // sender closed the connection
+                        int read;
+                        if (crypto != null)
+                        {
+                            read = await crypto.ReadDecryptedFrameAsync(stream, lenBuf!, cipherBuf!, plainBuf!, sessionToken);
+                            if (read == 0) break;
+                            Buffer.BlockCopy(plainBuf!, 0, data, carry, read);
+                        }
+                        else
+                        {
+                            read = await stream.ReadAsync(data.AsMemory(carry, 16384), sessionToken);
+                            if (read == 0) break; // sender closed the connection
+                        }
 
                         int total = carry + read;
                         int usable = total - (total % blockAlign);
@@ -283,7 +385,17 @@ public sealed class WifiAudioReceiver : IDisposable
                         }
                         else if (playing && buffer.BufferedDuration.TotalMilliseconds > maxLatencyMs)
                         {
-                            buffer.ClearBuffer(); // clock drift between devices: resync instead of lagging further
+                            // Smoothly trim only excess buffered audio down to prebufferMs instead of clearing to 0 ms.
+                            int targetBytes = (int)(format.AverageBytesPerSecond * (prebufferMs / 1000.0));
+                            int excess = buffer.BufferedBytes - targetBytes;
+                            excess -= excess % blockAlign;
+                            while (excess > 0)
+                            {
+                                int drop = Math.Min(excess, trimScratch.Length - (trimScratch.Length % blockAlign));
+                                int actuallyRead = buffer.Read(trimScratch, 0, drop);
+                                if (actuallyRead <= 0) break;
+                                excess -= actuallyRead;
+                            }
                         }
 
                         if (meterClock.ElapsedMilliseconds >= 50)
@@ -296,15 +408,18 @@ public sealed class WifiAudioReceiver : IDisposable
                 }
                 finally
                 {
-                    if (!mic) _volumeProvider = null;
+                    if (!mic)
+                    {
+                        lock (_volumeLock) _volumeProviders.Remove(volumeProvider);
+                    }
                     try { output.Stop(); } catch { /* device may already be gone */ }
                 }
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+        catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or CryptographicException)
         {
-            // Sender went away mid-stream; nothing to report.
+            // Sender went away or closed mid-stream.
         }
         catch (Exception ex)
         {
@@ -312,6 +427,12 @@ public sealed class WifiAudioReceiver : IDisposable
         }
         finally
         {
+            if (sessionEntry != null)
+            {
+                lock (_sessionsLock) _sessions.Remove(sessionEntry.Value);
+            }
+            sessionCts?.Dispose();
+
             if (trackKind != null) Track(trackKind, trackLabel, false);
 
             if (!ct.IsCancellationRequested)
@@ -330,9 +451,103 @@ public sealed class WifiAudioReceiver : IDisposable
         }
     }
 
-    private WasapiOut? CreateOutput(bool mic, Action<string> status)
+    /// <summary>
+    /// Captures Windows default playback audio via WASAPI loopback and streams 16-bit PCM to the phone.
+    /// </summary>
+    private static async Task StreamPcAudioToPhoneAsync(
+        NetworkStream stream, byte[] magicBytes, bool encrypted, byte[]? sessionKey, CancellationToken ct)
     {
-        if (!mic) return new WasapiOut(AudioClientShareMode.Shared, 60);
+        if (encrypted && sessionKey == null) return;
+
+        using var capture = new WasapiLoopbackCapture();
+        var srcFormat = capture.WaveFormat;
+        int sampleRate = srcFormat.SampleRate;
+        int channels = Math.Clamp(srcFormat.Channels, 1, 2);
+
+        // Send 12-byte format header to the phone: [magic(4)][rate(4)][channels(2)][bits(2)]
+        var header = new byte[12];
+        Buffer.BlockCopy(magicBytes, 0, header, 0, 4);
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(4, 4), sampleRate);
+        BinaryPrimitives.WriteInt16LittleEndian(header.AsSpan(8, 2), (short)channels);
+        BinaryPrimitives.WriteInt16LittleEndian(header.AsSpan(10, 2), 16);
+        await stream.WriteAsync(header, ct);
+
+        using var crypto = encrypted ? new StreamCrypto(sessionKey!, 2, header) : null;
+
+        var queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(12)
+        {
+            SingleReader = true,
+            SingleWriter = true,
+            FullMode = BoundedChannelFullMode.DropOldest
+        });
+
+        capture.DataAvailable += (_, e) =>
+        {
+            if (e.BytesRecorded <= 0) return;
+            var pcm16 = ConvertLoopbackToPcm16(e.Buffer, e.BytesRecorded, srcFormat, channels);
+            if (pcm16.Length > 0) queue.Writer.TryWrite(pcm16);
+        };
+        capture.RecordingStopped += (_, _) => queue.Writer.TryComplete();
+
+        capture.StartRecording();
+        try
+        {
+            var packetBuf = new byte[65536 + StreamCrypto.TagSize + 4];
+            await foreach (var pcm in queue.Reader.ReadAllAsync(ct))
+            {
+                if (crypto != null)
+                {
+                    if (pcm.Length + StreamCrypto.TagSize + 4 > packetBuf.Length)
+                        packetBuf = new byte[pcm.Length + StreamCrypto.TagSize + 4];
+                    int packetLen = crypto.EncryptFrame(pcm, packetBuf);
+                    await stream.WriteAsync(packetBuf.AsMemory(0, packetLen), ct);
+                }
+                else
+                {
+                    await stream.WriteAsync(pcm, ct);
+                }
+            }
+        }
+        finally
+        {
+            try { capture.StopRecording(); } catch { }
+        }
+    }
+
+    private static byte[] ConvertLoopbackToPcm16(byte[] src, int bytesRecorded, WaveFormat fmt, int targetChannels)
+    {
+        int srcChannels = Math.Max(1, fmt.Channels);
+        if (fmt.Encoding == WaveFormatEncoding.IeeeFloat && fmt.BitsPerSample == 32)
+        {
+            int frames = bytesRecorded / (4 * srcChannels);
+            var dst = new byte[frames * targetChannels * 2];
+            int di = 0;
+            for (int f = 0; f < frames; f++)
+            {
+                int baseOffset = f * srcChannels * 4;
+                for (int c = 0; c < targetChannels; c++)
+                {
+                    int srcCh = Math.Min(c, srcChannels - 1);
+                    float sample = BitConverter.ToSingle(src, baseOffset + srcCh * 4);
+                    short s16 = (short)Math.Clamp(sample * 32767f, -32768f, 32767f);
+                    dst[di++] = (byte)(s16 & 0xFF);
+                    dst[di++] = (byte)((s16 >> 8) & 0xFF);
+                }
+            }
+            return dst;
+        }
+        if (fmt.Encoding == WaveFormatEncoding.Pcm && fmt.BitsPerSample == 16 && srcChannels == targetChannels)
+        {
+            var copy = new byte[bytesRecorded];
+            Buffer.BlockCopy(src, 0, copy, 0, bytesRecorded);
+            return copy;
+        }
+        return Array.Empty<byte>();
+    }
+
+    private WasapiOut? CreateOutput(bool mic, int wasapiLatencyMs, Action<string> status)
+    {
+        if (!mic) return new WasapiOut(AudioClientShareMode.Shared, wasapiLatencyMs);
 
         var id = MicOutputDeviceId;
         if (string.IsNullOrEmpty(id))
@@ -345,7 +560,7 @@ public sealed class WifiAudioReceiver : IDisposable
         {
             using var enumerator = new MMDeviceEnumerator();
             var device = enumerator.GetDevice(id);
-            return new WasapiOut(device, AudioClientShareMode.Shared, true, 40);
+            return new WasapiOut(device, AudioClientShareMode.Shared, true, wasapiLatencyMs);
         }
         catch (Exception)
         {
@@ -365,12 +580,15 @@ public sealed class WifiAudioReceiver : IDisposable
         return max / 32768f;
     }
 
-    private static async Task<bool> ReadExactAsync(NetworkStream stream, byte[] buffer, CancellationToken ct)
+    private static Task<bool> ReadExactAsync(NetworkStream stream, byte[] buffer, CancellationToken ct) =>
+        ReadExactAsync(stream, buffer, 0, buffer.Length, ct);
+
+    private static async Task<bool> ReadExactAsync(NetworkStream stream, byte[] buffer, int startOffset, int count, CancellationToken ct)
     {
         int offset = 0;
-        while (offset < buffer.Length)
+        while (offset < count)
         {
-            int n = await stream.ReadAsync(buffer.AsMemory(offset), ct);
+            int n = await stream.ReadAsync(buffer.AsMemory(startOffset + offset, count - offset), ct);
             if (n == 0) return false;
             offset += n;
         }
