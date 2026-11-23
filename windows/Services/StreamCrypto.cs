@@ -83,3 +83,78 @@ public sealed class StreamCrypto : IDisposable
 
     public void Dispose() => _aes.Dispose();
 }
+
+/// <summary>
+/// Ultra-fast, zero-allocation streaming AES-128-CTR cipher (NIST SP 800-38A) using hardware AES-NI.
+/// Key = sessionKey[0..16], IV = sessionKey[16..32] with iv[0] ^= direction.
+/// Matches Android's Cipher.getInstance("AES/CTR/NoPadding") byte-for-byte with zero framing overhead.
+/// </summary>
+public sealed class AesCtrCipher : IDisposable
+{
+    private const int BatchBlocks = 16; // 256 bytes per AES-NI batch call
+    private const int BatchBytes = BatchBlocks * 16;
+
+    private readonly Aes _aes;
+    private readonly ICryptoTransform _ecb;
+    private readonly byte[] _counter = new byte[16];
+    private readonly byte[] _counterBatch = new byte[BatchBytes];
+    private readonly byte[] _keystream = new byte[BatchBytes];
+    private int _ksPos = BatchBytes;
+
+    public AesCtrCipher(byte[] sessionKey, byte direction)
+    {
+        var key = new byte[16];
+        Buffer.BlockCopy(sessionKey, 0, key, 0, 16);
+        Buffer.BlockCopy(sessionKey, 16, _counter, 0, 16);
+        _counter[0] ^= direction;
+
+        _aes = Aes.Create();
+        _aes.KeySize = 128;
+        _aes.Key = key;
+        _aes.Mode = CipherMode.ECB;
+        _aes.Padding = PaddingMode.None;
+        _ecb = _aes.CreateEncryptor();
+    }
+
+    /// <summary>Encrypts or decrypts [buffer[offset..offset+count]] in place (CTR mode is symmetric).</summary>
+    public void TransformInPlace(byte[] buffer, int offset, int count)
+    {
+        int i = 0;
+        while (i < count)
+        {
+            if (_ksPos == BatchBytes) RefillKeystream();
+            int n = Math.Min(count - i, BatchBytes - _ksPos);
+            for (int j = 0; j < n; j++)
+            {
+                buffer[offset + i + j] ^= _keystream[_ksPos + j];
+            }
+            _ksPos += n;
+            i += n;
+        }
+    }
+
+    private void RefillKeystream()
+    {
+        for (int b = 0; b < BatchBlocks; b++)
+        {
+            Buffer.BlockCopy(_counter, 0, _counterBatch, b * 16, 16);
+            IncrementBigEndian(_counter);
+        }
+        _ecb.TransformBlock(_counterBatch, 0, BatchBytes, _keystream, 0);
+        _ksPos = 0;
+    }
+
+    private static void IncrementBigEndian(byte[] ctr)
+    {
+        for (int i = 15; i >= 0; i--)
+        {
+            if (++ctr[i] != 0) break;
+        }
+    }
+
+    public void Dispose()
+    {
+        _ecb.Dispose();
+        _aes.Dispose();
+    }
+}

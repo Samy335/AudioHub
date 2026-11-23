@@ -53,6 +53,34 @@ class PcStore(context: Context) {
             prefs.edit().putBoolean("quietPhone", value).apply()
         }
 
+    /** Show live LED audio level meters (turn OFF to save battery, phone CPU, and Wi-Fi traffic). */
+    var visualizers: Boolean
+        get() = prefs.getBoolean("visualizers", true)
+        set(value) {
+            prefs.edit().putBoolean("visualizers", value).apply()
+        }
+
+    /** Reduce mixer/media sync frequency and skip album artwork downloads to save battery & network. */
+    var lowPowerMode: Boolean
+        get() = prefs.getBoolean("lowPowerMode", false)
+        set(value) {
+            prefs.edit().putBoolean("lowPowerMode", value).apply()
+        }
+
+    /** Retro CRT scanline overlay (turn OFF to save GPU/battery). */
+    var scanlines: Boolean
+        get() = prefs.getBoolean("scanlines", true)
+        set(value) {
+            prefs.edit().putBoolean("scanlines", value).apply()
+        }
+
+    /** Encrypt Wi-Fi audio streams with fast hardware AES-128-CTR (turn OFF for raw PCM on trusted Wi-Fi). */
+    var encryptAudio: Boolean
+        get() = prefs.getBoolean("encryptAudio", true)
+        set(value) {
+            prefs.edit().putBoolean("encryptAudio", value).apply()
+        }
+
     val paired: Boolean get() = key != null
 
     /** Forgets the pairing (the PC refused this phone, or it was forgotten on the PC). */

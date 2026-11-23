@@ -75,6 +75,15 @@ public sealed class ControlServer : IDisposable
         }
     }
 
+    private sealed class ClientOptions
+    {
+        public volatile bool IncludeMeters = false;
+        public volatile bool IncludeApps = false;
+        public volatile bool IncludeMedia = false;
+        public volatile bool SendArt = true;
+        public volatile int IntervalMs = 1500;
+    }
+
     private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
         string? label = null;
@@ -102,16 +111,19 @@ public sealed class ControlServer : IDisposable
                 ClientChanged?.Invoke(label, true);
 
                 using var reader = new StreamReader(stream, Encoding.UTF8);
+                using var wake = new SemaphoreSlim(0, 1);
+                var opts = new ClientOptions();
 
                 // Commands arrive on their own task; this loop only sends state, so writes never overlap.
-                var commands = ReadCommandsAsync(reader, sessionToken);
+                var commands = ReadCommandsAsync(reader, opts, wake, sessionToken);
                 var lastArtHashesSent = new Dictionary<string, string>();
 
                 while (!sessionToken.IsCancellationRequested && !commands.IsCompleted)
                 {
-                    var bytes = Encoding.UTF8.GetBytes(BuildState(lastArtHashesSent) + "\n");
+                    var bytes = Encoding.UTF8.GetBytes(BuildState(lastArtHashesSent, opts) + "\n");
                     await stream.WriteAsync(bytes, sessionToken);
-                    await Task.Delay(200, sessionToken);
+                    int delay = Math.Clamp(opts.IntervalMs, 200, 3000);
+                    await wake.WaitAsync(delay, sessionToken);
                 }
             }
         }
@@ -131,7 +143,7 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private async Task ReadCommandsAsync(StreamReader reader, CancellationToken ct)
+    private async Task ReadCommandsAsync(StreamReader reader, ClientOptions opts, SemaphoreSlim wake, CancellationToken ct)
     {
         try
         {
@@ -139,7 +151,8 @@ public sealed class ControlServer : IDisposable
             {
                 var line = await reader.ReadLineAsync(ct);
                 if (line == null) break;
-                Apply(line);
+                Apply(line, opts);
+                if (wake.CurrentCount == 0) wake.Release();
             }
         }
         catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
@@ -147,7 +160,7 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private void Apply(string line)
+    private void Apply(string line, ClientOptions opts)
     {
         try
         {
@@ -157,6 +170,13 @@ public sealed class ControlServer : IDisposable
 
             switch (command)
             {
+                case "config":
+                    if (root.TryGetProperty("meters", out var mEl)) opts.IncludeMeters = mEl.GetBoolean();
+                    if (root.TryGetProperty("apps", out var appsEl)) opts.IncludeApps = appsEl.GetBoolean();
+                    if (root.TryGetProperty("media", out var medEl)) opts.IncludeMedia = medEl.GetBoolean();
+                    if (root.TryGetProperty("sendArt", out var aEl)) opts.SendArt = aEl.GetBoolean();
+                    if (root.TryGetProperty("intervalMs", out var iEl)) opts.IntervalMs = Math.Clamp(iEl.GetInt32(), 200, 3000);
+                    break;
                 case "volume":
                     _mixer.SetVolume(root.GetProperty("id").GetString() ?? "", root.GetProperty("value").GetSingle());
                     break;
@@ -185,40 +205,55 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private string BuildState(Dictionary<string, string> lastArtHashesSent)
+    private string BuildState(Dictionary<string, string> lastArtHashesSent, ClientOptions opts)
     {
         try
         {
-            var s = _mixer.Snapshot();
-            var sessions = _media.GetSnapshots();
-
-            // Prune closed sessions from art-tracking map.
-            var liveIds = new HashSet<string>(sessions.Select(m => m.SessionId));
-            foreach (var k in lastArtHashesSent.Keys.Where(k => !liveIds.Contains(k)).ToList())
-                lastArtHashesSent.Remove(k);
-
-            var mediaSessions = sessions.Select(m =>
+            // Skip heavy COM/SMTC polling completely when the phone is on a tab that doesn't display them.
+            if (!opts.IncludeApps && !opts.IncludeMedia)
             {
-                string? artToSend = null;
-                if (!string.IsNullOrEmpty(m.ArtHash)
-                    && (!lastArtHashesSent.TryGetValue(m.SessionId, out var prevHash) || prevHash != m.ArtHash))
+                return JsonSerializer.Serialize(new
                 {
-                    artToSend = m.ArtBase64;
-                    lastArtHashesSent[m.SessionId] = m.ArtHash;
-                }
-                return new
+                    type = "state",
+                    powerAllowed = _allowRemotePower()
+                });
+            }
+
+            var s = _mixer.Snapshot(includePeaks: opts.IncludeMeters);
+
+            object? mediaSessions = null;
+            if (opts.IncludeMedia)
+            {
+                var sessions = _media.GetSnapshots();
+
+                // Prune closed sessions from art-tracking map.
+                var liveIds = new HashSet<string>(sessions.Select(m => m.SessionId));
+                foreach (var k in lastArtHashesSent.Keys.Where(k => !liveIds.Contains(k)).ToList())
+                    lastArtHashesSent.Remove(k);
+
+                mediaSessions = sessions.Select(m =>
                 {
-                    id = m.SessionId,
-                    app = m.App,
-                    emblem = m.Emblem,
-                    mixerId = ResolveMediaMixerId(m, s.Apps),
-                    title = m.Title,
-                    artist = m.Artist,
-                    playing = m.Playing,
-                    artHash = m.ArtHash,
-                    art = artToSend
-                };
-            }).ToList();
+                    string? artToSend = null;
+                    if (opts.SendArt && !string.IsNullOrEmpty(m.ArtHash)
+                        && (!lastArtHashesSent.TryGetValue(m.SessionId, out var prevHash) || prevHash != m.ArtHash))
+                    {
+                        artToSend = m.ArtBase64;
+                        lastArtHashesSent[m.SessionId] = m.ArtHash;
+                    }
+                    return new
+                    {
+                        id = m.SessionId,
+                        app = m.App,
+                        emblem = m.Emblem,
+                        mixerId = ResolveMediaMixerId(m, s.Apps),
+                        title = m.Title,
+                        artist = m.Artist,
+                        playing = m.Playing,
+                        artHash = opts.SendArt ? m.ArtHash : "",
+                        art = artToSend
+                    };
+                }).ToList();
+            }
 
             return JsonSerializer.Serialize(new
             {

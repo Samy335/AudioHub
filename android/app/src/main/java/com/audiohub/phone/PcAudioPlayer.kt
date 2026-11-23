@@ -60,14 +60,14 @@ class PcAudioPlayer(
                     failures = 0
 
                     sock.soTimeout = 8000
-                    val sessionKey = PcAuth.authenticate(sock, store)
+                    PcAuth.authenticate(sock, store)
 
-                    // Request AES-256-GCM encrypted PC loopback stream.
+                    // Request zero-overhead raw PCM PC loopback stream ("BAP1").
                     val out = sock.getOutputStream()
-                    out.write("BAP2".toByteArray(Charsets.US_ASCII))
+                    out.write("BAP1".toByteArray(Charsets.US_ASCII))
                     out.flush()
 
-                    // Read 12-byte format header from PC: [BAP2(4)][rate(4)][channels(2)][bits(2)]
+                    // Read 12-byte format header from PC: [BAP1(4)][rate(4)][channels(2)][bits(2)]
                     val input = sock.getInputStream()
                     val header = readExact(input, 12)
                     val bb = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
@@ -77,7 +77,7 @@ class PcAudioPlayer(
                     val channels = bb.short.toInt()
                     val bits = bb.short.toInt()
 
-                    if (magic != "BAP2" || bits != 16 || channels !in 1..2 || sampleRate !in 8000..192000) {
+                    if (magic != "BAP1" || bits != 16 || channels !in 1..2 || sampleRate !in 8000..192000) {
                         throw IOException("Unsupported PC audio format ($magic $sampleRate Hz $channels ch)")
                     }
 
@@ -88,15 +88,14 @@ class PcAudioPlayer(
                     track = audioTrack
                     audioTrack.play()
 
-                    val crypto = StreamCrypto(sessionKey, 2, header)
-                    onStatus("LIVE <- $currentHost [AES-256]")
+                    val pcmBuf = ByteArray(8192)
+                    onStatus("LIVE <- $currentHost")
 
                     while (running) {
-                        val pcm = crypto.readDecryptedFrame(input) ?: break
-                        if (pcm.isNotEmpty()) {
-                            audioTrack.write(pcm, 0, pcm.size)
-                            onLevel(peakOf(pcm, pcm.size))
-                        }
+                        val n = input.read(pcmBuf, 0, pcmBuf.size)
+                        if (n <= 0) break
+                        audioTrack.write(pcmBuf, 0, n)
+                        if (store.visualizers && StreamState.onAudioTab) onLevel(peakOf(pcmBuf, n)) else onLevel(0f)
                     }
                 } catch (e: PcAuth.Refused) {
                     store.clearKey()

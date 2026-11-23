@@ -12,32 +12,57 @@
         android:paddingTop="20dp"
         android:paddingRight="20dp">
 
-        <!-- Title -->
+        <!-- Title + Settings button -->
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                style="@style/RetroTitle"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="AUDIO HUB" />
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/cursor"
-                style="@style/RetroTitle"
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/RetroTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="AUDIO HUB" />
+
+                    <TextView
+                        android:id="@+id/cursor"
+                        style="@style/RetroTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="_" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/RetroLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="PHONE LINK // V2.0" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/tabSettings"
+                style="@style/RetroTab"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="_" />
+                android:minWidth="0dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="SET"
+                android:textSize="12sp" />
         </LinearLayout>
-
-        <TextView
-            style="@style/RetroLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="PHONE LINK // V2.0 · AES-256" />
 
         <View
             android:layout_width="match_parent"
@@ -345,7 +370,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="LISTEN TO YOUR PC'S SOUND ON THIS PHONE (WIRELESS HEADPHONES MODE, AES-256 ENCRYPTED)." />
+                            android:text="LISTEN TO YOUR PC'S SOUND ON THIS PHONE (WIRELESS HEADPHONES MODE)." />
 
                         <com.audiohub.phone.LedMeterView
                             android:id="@+id/pcMeter"
@@ -383,12 +408,14 @@
             <include layout="@layout/tab_mixer" />
             <include layout="@layout/tab_remote" />
             <include layout="@layout/tab_power" />
+            <include layout="@layout/tab_settings" />
 
         </FrameLayout>
     </LinearLayout>
 
     <!-- CRT scanlines on top of everything; touches pass straight through -->
     <com.audiohub.phone.ScanlineView
+        android:id="@+id/scanlinesView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 

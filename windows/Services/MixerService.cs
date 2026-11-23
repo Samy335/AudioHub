@@ -22,6 +22,8 @@ public sealed class MixerService : IDisposable
     private readonly Dictionary<int, (string Id, string Name)> _processCache = new();
     private readonly object _lock = new();
     private MMDevice? _device;
+    private long _lastDeviceCheckTick;
+    private long _lastSessionRefreshTick;
 
     private sealed class Group
     {
@@ -32,14 +34,14 @@ public sealed class MixerService : IDisposable
         public bool Active;
     }
 
-    public MixerSnapshot Snapshot()
+    public MixerSnapshot Snapshot(bool includePeaks = true)
     {
         lock (_lock)
         {
             var device = GetDevice();
             var groups = new Dictionary<string, Group>();
 
-            foreach (var session in EnumerateSessions(device))
+            foreach (var session in EnumerateSessions(device, forceRefresh: false))
             {
                 if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
 
@@ -54,7 +56,7 @@ public sealed class MixerService : IDisposable
 
                 group.Volume = Math.Max(group.Volume, volume.Volume);
                 group.Mute &= volume.Mute;
-                group.Peak = Math.Max(group.Peak, session.AudioMeterInformation.MasterPeakValue);
+                if (includePeaks) group.Peak = Math.Max(group.Peak, session.AudioMeterInformation.MasterPeakValue);
                 group.Active |= session.State == AudioSessionState.AudioSessionStateActive;
             }
 
@@ -67,7 +69,7 @@ public sealed class MixerService : IDisposable
                 device.FriendlyName,
                 device.AudioEndpointVolume.MasterVolumeLevelScalar,
                 device.AudioEndpointVolume.Mute,
-                device.AudioMeterInformation.MasterPeakValue,
+                includePeaks ? device.AudioMeterInformation.MasterPeakValue : 0f,
                 apps);
         }
     }
@@ -109,9 +111,13 @@ public sealed class MixerService : IDisposable
         }
     }
 
-    // The default speakers can change (headphones plugged in, Bluetooth connected), so follow them.
+    // The default speakers can change (headphones plugged in, Bluetooth connected), so check every 2s.
     private MMDevice GetDevice()
     {
+        long now = Environment.TickCount64;
+        if (_device != null && now - _lastDeviceCheckTick < 2000) return _device;
+        _lastDeviceCheckTick = now;
+
         var current = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
         if (_device != null && _device.ID == current.ID)
         {
@@ -120,7 +126,21 @@ public sealed class MixerService : IDisposable
         }
         _device?.Dispose();
         _device = current;
+        _lastSessionRefreshTick = 0; // force session refresh on new device
         return current;
+    }
+
+    private IEnumerable<AudioSessionControl> EnumerateSessions(MMDevice device, bool forceRefresh = false)
+    {
+        var manager = device.AudioSessionManager;
+        long now = Environment.TickCount64;
+        if (forceRefresh || now - _lastSessionRefreshTick >= 2000)
+        {
+            manager.RefreshSessions();
+            _lastSessionRefreshTick = now;
+        }
+        var sessions = manager.Sessions;
+        for (int i = 0; i < sessions.Count; i++) yield return sessions[i];
     }
 
     public void Dispose()
@@ -131,14 +151,6 @@ public sealed class MixerService : IDisposable
             _device = null;
             _enumerator.Dispose();
         }
-    }
-
-    private static IEnumerable<AudioSessionControl> EnumerateSessions(MMDevice device)
-    {
-        var manager = device.AudioSessionManager;
-        manager.RefreshSessions();
-        var sessions = manager.Sessions;
-        for (int i = 0; i < sessions.Count; i++) yield return sessions[i];
     }
 
     private (string Id, string Name) Identify(AudioSessionControl session)

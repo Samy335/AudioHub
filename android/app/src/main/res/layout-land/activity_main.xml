@@ -50,7 +50,7 @@
                     style="@style/RetroLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PHONE LINK // V2.0 · AES-256" />
+                    android:text="PHONE LINK // V2.0" />
             </LinearLayout>
 
             <Button
@@ -89,11 +89,22 @@
             <Button
                 android:id="@+id/tabPower"
                 style="@style/RetroTab"
-                android:layout_width="92dp"
+                android:layout_width="82dp"
                 android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
                 android:paddingLeft="4dp"
                 android:paddingRight="4dp"
                 android:text="POWER"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/tabSettings"
+                style="@style/RetroTab"
+                android:layout_width="64dp"
+                android:layout_height="wrap_content"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp"
+                android:text="SET"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -352,7 +363,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="LISTEN TO YOUR PC'S SOUND ON THIS PHONE (WIRELESS HEADPHONES MODE, AES-256 ENCRYPTED)." />
+                            android:text="LISTEN TO YOUR PC'S SOUND ON THIS PHONE (WIRELESS HEADPHONES MODE)." />
 
                         <com.audiohub.phone.LedMeterView
                             android:id="@+id/pcMeter"
@@ -383,12 +394,14 @@
             <include layout="@layout/tab_mixer" />
             <include layout="@layout/tab_remote" />
             <include layout="@layout/tab_power" />
+            <include layout="@layout/tab_settings" />
 
         </FrameLayout>
     </LinearLayout>
 
     <!-- CRT scanlines on top of everything; touches pass straight through -->
     <com.audiohub.phone.ScanlineView
+        android:id="@+id/scanlinesView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 

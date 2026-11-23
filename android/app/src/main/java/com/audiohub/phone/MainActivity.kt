@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         const val TAB_MIXER = 1
         const val TAB_REMOTE = 2
         const val TAB_POWER = 3
+        const val TAB_SETTINGS = 4
     }
 
     /** The views of one slider row in the mixer tab, and what the user is doing with it. */
@@ -96,10 +97,13 @@ class MainActivity : Activity() {
     private lateinit var tabMixer: Button
     private lateinit var tabRemote: Button
     private lateinit var tabPower: Button
+    private lateinit var tabSettings: Button
     private lateinit var pageAudio: View
     private lateinit var pageMixer: View
     private lateinit var pageRemote: View
     private lateinit var pagePower: View
+    private lateinit var pageSettings: View
+    private lateinit var scanlinesView: View
     private lateinit var sysButton: Button
     private lateinit var quietPhoneCheck: android.widget.CheckBox
     private lateinit var sysStatus: TextView
@@ -128,6 +132,12 @@ class MainActivity : Activity() {
     private lateinit var powerRestartBtn: Button
     private lateinit var powerShutdownBtn: Button
 
+    // Settings tab
+    private lateinit var visualizersCheck: android.widget.CheckBox
+    private lateinit var lowPowerCheck: android.widget.CheckBox
+    private lateinit var scanlinesCheck: android.widget.CheckBox
+    private lateinit var settingsSummary: TextView
+
     private lateinit var store: PcStore
     private var mixerClient: MixerClient? = null
     private val rows = LinkedHashMap<String, MixerRow>()
@@ -142,7 +152,10 @@ class MainActivity : Activity() {
         override fun run() {
             refresh()
             ticks++
-            handler.postDelayed(this, 80)
+            // Only refresh rapidly when visualizers are ON and the active tab actually displays meters.
+            val hasMeters = store.visualizers && (tab == TAB_AUDIO || tab == TAB_MIXER || tab == TAB_REMOTE)
+            val delayMs = if (hasMeters) 90L else 350L
+            handler.postDelayed(this, delayMs)
         }
     }
 
@@ -167,10 +180,13 @@ class MainActivity : Activity() {
         tabMixer = findViewById(R.id.tabMixer)
         tabRemote = findViewById(R.id.tabRemote)
         tabPower = findViewById(R.id.tabPower)
+        tabSettings = findViewById(R.id.tabSettings)
         pageAudio = findViewById(R.id.pageAudio)
         pageMixer = findViewById(R.id.pageMixer)
         pageRemote = findViewById(R.id.pageRemote)
         pagePower = findViewById(R.id.pagePower)
+        pageSettings = findViewById(R.id.pageSettings)
+        scanlinesView = findViewById(R.id.scanlinesView)
         sysButton = findViewById(R.id.sysButton)
         quietPhoneCheck = findViewById(R.id.quietPhoneCheck)
         quietPhoneCheck.isChecked = store.quietPhone
@@ -200,7 +216,12 @@ class MainActivity : Activity() {
         powerSleepBtn = findViewById(R.id.powerSleepBtn)
         powerRestartBtn = findViewById(R.id.powerRestartBtn)
         powerShutdownBtn = findViewById(R.id.powerShutdownBtn)
+        visualizersCheck = findViewById(R.id.visualizersCheck)
+        lowPowerCheck = findViewById(R.id.lowPowerCheck)
+        scanlinesCheck = findViewById(R.id.scanlinesCheck)
+        settingsSummary = findViewById(R.id.settingsSummary)
         setupRemoteControls()
+        setupSettingsControls()
 
         hostInput.setText(store.host)
         hostInput.addTextChangedListener(object : TextWatcher {
@@ -226,6 +247,7 @@ class MainActivity : Activity() {
         tabMixer.setOnClickListener { selectTab(TAB_MIXER) }
         tabRemote.setOnClickListener { selectTab(TAB_REMOTE) }
         tabPower.setOnClickListener { selectTab(TAB_POWER) }
+        tabSettings.setOnClickListener { selectTab(TAB_SETTINGS) }
         selectTab(tab)
 
         sysButton.setOnClickListener {
@@ -262,14 +284,18 @@ class MainActivity : Activity() {
 
     private fun selectTab(selected: Int) {
         tab = selected
+        StreamState.onAudioTab = (selected == TAB_AUDIO)
         pageAudio.visibility = if (selected == TAB_AUDIO) View.VISIBLE else View.GONE
         pageMixer.visibility = if (selected == TAB_MIXER) View.VISIBLE else View.GONE
         pageRemote.visibility = if (selected == TAB_REMOTE) View.VISIBLE else View.GONE
         pagePower.visibility = if (selected == TAB_POWER) View.VISIBLE else View.GONE
+        pageSettings.visibility = if (selected == TAB_SETTINGS) View.VISIBLE else View.GONE
         styleTab(tabAudio, selected == TAB_AUDIO)
         styleTab(tabMixer, selected == TAB_MIXER)
         styleTab(tabRemote, selected == TAB_REMOTE)
         styleTab(tabPower, selected == TAB_POWER)
+        styleTab(tabSettings, selected == TAB_SETTINGS)
+        mixerClient?.setActiveTab(selected)
     }
 
     private fun styleTab(button: Button, on: Boolean) {
@@ -356,7 +382,9 @@ class MainActivity : Activity() {
                 }
             )
         )
-        meter.setLevel(if (running) level else 0f)
+        val showMeters = store.visualizers
+        meter.visibility = if (showMeters) View.VISIBLE else View.GONE
+        if (showMeters) meter.setLevel(if (running) level else 0f)
     }
 
     // ---------------------------------------------------------------- mixer
@@ -371,6 +399,7 @@ class MainActivity : Activity() {
             onHostFound = { pc -> runOnUiThread { useFound(pc) } }
         )
         mixerClient = client
+        client.setActiveTab(tab)
         client.start()
     }
 
@@ -469,7 +498,9 @@ class MainActivity : Activity() {
             row.muted = app.mute
             showMute(row)
         }
-        row.meter.setLevel(if (row.muted) 0f else app.peak)
+        val showMeters = store.visualizers
+        row.meter.visibility = if (showMeters) View.VISIBLE else View.GONE
+        if (showMeters) row.meter.setLevel(if (row.muted) 0f else app.peak)
     }
 
     private fun showMute(row: MixerRow) {
@@ -667,6 +698,9 @@ class MainActivity : Activity() {
         card.volMute.isEnabled = hasAppVol
         card.volSeek.alpha = if (hasAppVol) 1f else 0.4f
 
+        val showMeters = store.visualizers
+        card.volMeter.visibility = if (showMeters) View.VISIBLE else View.GONE
+
         if (targetApp != null) {
             card.volLabel.text = "$appLabel VOLUME"
             val settling = card.dragging || SystemClock.uptimeMillis() - card.lastTouch < 700
@@ -678,15 +712,56 @@ class MainActivity : Activity() {
                 card.volMute.text = if (card.muted) "[ OFF ]" else "[ ON ]"
                 card.volMute.alpha = if (card.muted) 0.55f else 1f
             }
-            card.volMeter.setLevel(if (card.muted) 0f else targetApp.peak)
+            if (showMeters) card.volMeter.setLevel(if (card.muted) 0f else targetApp.peak)
         } else {
             card.volLabel.text = "$appLabel VOLUME (NO AUDIO YET)"
             card.volPercent.text = "--"
             card.volSeek.progress = 0
             card.volMute.text = "[ -- ]"
             card.volMute.alpha = 0.4f
-            card.volMeter.setLevel(0f)
+            if (showMeters) card.volMeter.setLevel(0f)
         }
+    }
+
+    private fun setupSettingsControls() {
+        visualizersCheck.isChecked = store.visualizers
+        lowPowerCheck.isChecked = store.lowPowerMode
+        scanlinesCheck.isChecked = store.scanlines
+        applyVisualPreferences()
+
+        visualizersCheck.setOnCheckedChangeListener { _, on ->
+            store.visualizers = on
+            applyVisualPreferences()
+            mixerClient?.sendConfig()
+        }
+        lowPowerCheck.setOnCheckedChangeListener { _, on ->
+            store.lowPowerMode = on
+            applyVisualPreferences()
+            mixerClient?.sendConfig()
+        }
+        scanlinesCheck.setOnCheckedChangeListener { _, on ->
+            store.scanlines = on
+            applyVisualPreferences()
+        }
+    }
+
+    private fun applyVisualPreferences() {
+        val meters = store.visualizers
+        val lowPower = store.lowPowerMode
+        val meterVis = if (meters) View.VISIBLE else View.GONE
+        sysMeter.visibility = meterVis
+        micMeter.visibility = meterVis
+        pcMeter.visibility = meterVis
+        for (row in rows.values) row.meter.visibility = meterVis
+        for (card in mediaCards.values) card.volMeter.visibility = meterVis
+        scanlinesView.visibility = if (store.scanlines) View.VISIBLE else View.GONE
+
+        val syncText = when {
+            lowPower -> "1500 MS (SAVER)"
+            !meters -> "1000 MS (1 HZ)"
+            else -> "250 MS (ON-DEMAND)"
+        }
+        settingsSummary.text = "> SYNC: $syncText · METERS: ${if (meters) "ON" else "OFF"} · ART: ${if (!lowPower) "ON" else "OFF"}"
     }
 
     private fun renderPower() {

@@ -53,7 +53,7 @@ public sealed class MediaControlService
 
     public IReadOnlyList<MediaSnapshot> GetSnapshots()
     {
-        if ((DateTime.UtcNow - _lastPollUtc).TotalMilliseconds >= 400
+        if ((DateTime.UtcNow - _lastPollUtc).TotalMilliseconds >= 1000
             && Interlocked.CompareExchange(ref _polling, 1, 0) == 0)
         {
             _ = PollAsync();

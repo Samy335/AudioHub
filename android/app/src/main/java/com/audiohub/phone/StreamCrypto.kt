@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -82,4 +83,21 @@ class StreamCrypto(
         }
         return true
     }
+}
+
+/**
+ * Ultra-fast, zero-allocation streaming AES-128-CTR cipher matching Services/StreamCrypto.cs (AesCtrCipher).
+ * Initialized ONCE per TCP connection and uses hardware ARMv8 AES via Conscrypt with zero framing overhead.
+ */
+class AesCtrCipher(sessionKey: ByteArray, direction: Byte, encrypt: Boolean) {
+    private val cipher: Cipher = Cipher.getInstance("AES/CTR/NoPadding").apply {
+        val key = SecretKeySpec(sessionKey.copyOfRange(0, 16), "AES")
+        val iv = sessionKey.copyOfRange(16, 32)
+        iv[0] = (iv[0].toInt() xor direction.toInt()).toByte()
+        init(if (encrypt) Cipher.ENCRYPT_MODE else Cipher.DECRYPT_MODE, key, IvParameterSpec(iv))
+    }
+
+    /** Transforms [length] bytes from [input] into [output] with zero heap allocations. */
+    fun transform(input: ByteArray, offset: Int, length: Int, output: ByteArray): Int =
+        cipher.update(input, offset, length, output, 0)
 }

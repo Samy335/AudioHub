@@ -38,12 +38,15 @@ public sealed class WifiAudioReceiver : IDisposable
 {
     public const int Port = 5530;
 
-    private const uint MagicAudio = 0x31484142;      // 'B','A','H','1'
-    private const uint MagicAudioEnc = 0x31454142;   // 'B','A','E','1'
-    private const uint MagicMic = 0x314D4142;        // 'B','A','M','1'
-    private const uint MagicMicEnc = 0x324D4142;     // 'B','A','M','2'
-    private const uint MagicPcAudio = 0x31504142;    // 'B','A','P','1'
-    private const uint MagicPcAudioEnc = 0x32504142; // 'B','A','P','2'
+    private const uint MagicAudio = 0x31484142;      // 'B','A','H','1' (raw PCM audio)
+    private const uint MagicAudioEnc = 0x31454142;   // 'B','A','E','1' (AES-256-GCM audio)
+    private const uint MagicAudioCtr = 0x31434142;   // 'B','A','C','1' (fast AES-128-CTR audio)
+    private const uint MagicMic = 0x314D4142;        // 'B','A','M','1' (raw PCM mic)
+    private const uint MagicMicEnc = 0x324D4142;     // 'B','A','M','2' (AES-256-GCM mic)
+    private const uint MagicMicCtr = 0x4D434142;     // 'B','A','C','M' (fast AES-128-CTR mic)
+    private const uint MagicPcAudio = 0x31504142;    // 'B','A','P','1' (raw PCM PC->Phone)
+    private const uint MagicPcAudioEnc = 0x32504142; // 'B','A','P','2' (AES-256-GCM PC->Phone)
+    private const uint MagicPcAudioCtr = 0x50434142; // 'B','A','C','P' (fast AES-128-CTR PC->Phone)
 
     private const string WaitingAudio = "Waiting for a device…";
     private const string WaitingMic = "Waiting for phone microphone…";
@@ -267,27 +270,30 @@ public sealed class WifiAudioReceiver : IDisposable
                 if (!await ReadExactAsync(stream, magicBytes, sessionToken)) return;
                 uint magic = BitConverter.ToUInt32(magicBytes, 0);
 
-                if (magic == MagicPcAudio || magic == MagicPcAudioEnc)
+                if (magic == MagicPcAudio || magic == MagicPcAudioEnc || magic == MagicPcAudioCtr)
                 {
-                    bool enc = magic == MagicPcAudioEnc;
+                    bool gcm = magic == MagicPcAudioEnc;
+                    bool ctr = magic == MagicPcAudioCtr;
                     trackKind = "pc-audio";
-                    trackLabel = $"{auth.DeviceName} · {remote}" + (enc ? " [AES]" : "");
+                    trackLabel = $"{auth.DeviceName} · {remote}" + (ctr ? " [CTR]" : gcm ? " [GCM]" : "");
                     Track(trackKind, trackLabel, true);
-                    await StreamPcAudioToPhoneAsync(stream, magicBytes, enc, auth.SessionKey, sessionToken);
+                    await StreamPcAudioToPhoneAsync(stream, magicBytes, gcm, ctr, auth.SessionKey, sessionToken);
                     return;
                 }
 
-                if (magic != MagicAudio && magic != MagicAudioEnc && magic != MagicMic && magic != MagicMicEnc)
+                if (magic != MagicAudio && magic != MagicAudioEnc && magic != MagicAudioCtr
+                    && magic != MagicMic && magic != MagicMicEnc && magic != MagicMicCtr)
                 {
                     StatusChanged?.Invoke($"Ignored an unknown sender at {remote}");
                     return;
                 }
 
-                bool encrypted = magic == MagicAudioEnc || magic == MagicMicEnc;
-                bool mic = magic == MagicMic || magic == MagicMicEnc;
+                bool encryptedGcm = magic == MagicAudioEnc || magic == MagicMicEnc;
+                bool encryptedCtr = magic == MagicAudioCtr || magic == MagicMicCtr;
+                bool mic = magic == MagicMic || magic == MagicMicEnc || magic == MagicMicCtr;
                 isMic = mic;
 
-                if (encrypted && auth.SessionKey == null)
+                if ((encryptedGcm || encryptedCtr) && auth.SessionKey == null)
                 {
                     Report(mic, "Encryption key unavailable for session.");
                     return;
@@ -333,19 +339,20 @@ public sealed class WifiAudioReceiver : IDisposable
                 }
 
                 trackKind = mic ? "mic" : "audio";
-                trackLabel = $"{auth.DeviceName} · {remote}" + (encrypted ? " [AES]" : "");
+                trackLabel = $"{auth.DeviceName} · {remote}" + (encryptedCtr ? " [CTR]" : encryptedGcm ? " [GCM]" : "");
                 Track(trackKind, trackLabel, true);
 
-                var encTag = encrypted ? " · AES-256" : "";
+                var encTag = encryptedCtr ? " · AES-128-CTR" : encryptedGcm ? " · AES-256-GCM" : "";
                 Report(mic, $"{(mic ? "Microphone" : "Receiving")} from {remote} · {rate / 1000.0:0.#} kHz {(channels == 2 ? "stereo" : "mono")}{encTag}");
 
                 // ---- Audio loop ----
                 int blockAlign = format.BlockAlign;
                 var data = new byte[65536 + blockAlign];
-                byte[]? lenBuf = encrypted ? new byte[4] : null;
-                byte[]? cipherBuf = encrypted ? new byte[65536 + StreamCrypto.TagSize] : null;
-                byte[]? plainBuf = encrypted ? new byte[65536] : null;
-                using var crypto = encrypted ? new StreamCrypto(auth.SessionKey!, 1, header) : null;
+                byte[]? lenBuf = encryptedGcm ? new byte[4] : null;
+                byte[]? cipherBuf = encryptedGcm ? new byte[65536 + StreamCrypto.TagSize] : null;
+                byte[]? plainBuf = encryptedGcm ? new byte[65536] : null;
+                using var gcmCrypto = encryptedGcm ? new StreamCrypto(auth.SessionKey!, 1, header) : null;
+                using var ctrCrypto = encryptedCtr ? new AesCtrCipher(auth.SessionKey!, 1) : null;
 
                 var trimScratch = new byte[16384];
                 int carry = 0; // bytes of an incomplete frame left over from the previous read
@@ -358,9 +365,9 @@ public sealed class WifiAudioReceiver : IDisposable
                     while (!sessionToken.IsCancellationRequested)
                     {
                         int read;
-                        if (crypto != null)
+                        if (gcmCrypto != null)
                         {
-                            read = await crypto.ReadDecryptedFrameAsync(stream, lenBuf!, cipherBuf!, plainBuf!, sessionToken);
+                            read = await gcmCrypto.ReadDecryptedFrameAsync(stream, lenBuf!, cipherBuf!, plainBuf!, sessionToken);
                             if (read == 0) break;
                             Buffer.BlockCopy(plainBuf!, 0, data, carry, read);
                         }
@@ -368,6 +375,7 @@ public sealed class WifiAudioReceiver : IDisposable
                         {
                             read = await stream.ReadAsync(data.AsMemory(carry, 16384), sessionToken);
                             if (read == 0) break; // sender closed the connection
+                            ctrCrypto?.TransformInPlace(data, carry, read);
                         }
 
                         int total = carry + read;
@@ -458,9 +466,9 @@ public sealed class WifiAudioReceiver : IDisposable
     /// Captures Windows default playback audio via WASAPI loopback and streams 16-bit PCM to the phone.
     /// </summary>
     private static async Task StreamPcAudioToPhoneAsync(
-        NetworkStream stream, byte[] magicBytes, bool encrypted, byte[]? sessionKey, CancellationToken ct)
+        NetworkStream stream, byte[] magicBytes, bool encryptedGcm, bool encryptedCtr, byte[]? sessionKey, CancellationToken ct)
     {
-        if (encrypted && sessionKey == null) return;
+        if ((encryptedGcm || encryptedCtr) && sessionKey == null) return;
 
         using var capture = new WasapiLoopbackCapture();
         var srcFormat = capture.WaveFormat;
@@ -475,7 +483,8 @@ public sealed class WifiAudioReceiver : IDisposable
         BinaryPrimitives.WriteInt16LittleEndian(header.AsSpan(10, 2), 16);
         await stream.WriteAsync(header, ct);
 
-        using var crypto = encrypted ? new StreamCrypto(sessionKey!, 2, header) : null;
+        using var gcmCrypto = encryptedGcm ? new StreamCrypto(sessionKey!, 2, header) : null;
+        using var ctrCrypto = encryptedCtr ? new AesCtrCipher(sessionKey!, 2) : null;
 
         var queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(12)
         {
@@ -498,12 +507,17 @@ public sealed class WifiAudioReceiver : IDisposable
             var packetBuf = new byte[65536 + StreamCrypto.TagSize + 4];
             await foreach (var pcm in queue.Reader.ReadAllAsync(ct))
             {
-                if (crypto != null)
+                if (gcmCrypto != null)
                 {
                     if (pcm.Length + StreamCrypto.TagSize + 4 > packetBuf.Length)
                         packetBuf = new byte[pcm.Length + StreamCrypto.TagSize + 4];
-                    int packetLen = crypto.EncryptFrame(pcm, packetBuf);
+                    int packetLen = gcmCrypto.EncryptFrame(pcm, packetBuf);
                     await stream.WriteAsync(packetBuf.AsMemory(0, packetLen), ct);
+                }
+                else if (ctrCrypto != null)
+                {
+                    ctrCrypto.TransformInPlace(pcm, 0, pcm.Length);
+                    await stream.WriteAsync(pcm, ct);
                 }
                 else
                 {

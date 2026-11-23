@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The SETTINGS tab: turn off visualizers, CRT scanlines, or enable Battery & Network Saver. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageSettings"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/retro_panel"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="16dp"
+            android:paddingRight="21dp"
+            android:paddingBottom="21dp">
+
+            <TextView
+                style="@style/RetroHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="[1] PERFORMANCE &amp; BATTERY" />
+
+            <TextView
+                style="@style/RetroBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="TURN OFF VISUALIZERS OR ENABLE BATTERY SAVER TO REDUCE WI-FI TRAFFIC, PHONE BATTERY DRAIN, AND PC CPU USAGE." />
+
+            <CheckBox
+                android:id="@+id/visualizersCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="AUDIO VISUALIZERS (LED LEVEL METERS)"
+                android:textColor="@color/text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/RetroDim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="32dp"
+                android:layout_marginTop="2dp"
+                android:text="WHEN OFF: HIDES ALL LED BARS, STOPS PEAK METERING ON THE PC, AND DROPS SYNC RATE FROM 4 HZ TO 1 HZ. VISUALIZERS ALSO AUTO-PAUSE WHEN YOU ARE ON TABS WITHOUT METERS." />
+
+            <CheckBox
+                android:id="@+id/lowPowerCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="BATTERY &amp; NETWORK SAVER MODE"
+                android:textColor="@color/text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/RetroDim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="32dp"
+                android:layout_marginTop="2dp"
+                android:text="SLOWS BACKGROUND SYNC TO 1.5 SEC AND SKIPS MEDIA ARTWORK DOWNLOADS (CONTROLS STILL APPLY INSTANTLY)." />
+
+            <CheckBox
+                android:id="@+id/scanlinesCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="CRT SCANLINE OVERLAY"
+                android:textColor="@color/text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/RetroDim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="32dp"
+                android:layout_marginTop="2dp"
+                android:text="TURN OFF TO SKIP FULL-SCREEN SCANLINE DRAWING AND SAVE GPU POWER." />
+
+            <TextView
+                android:id="@+id/settingsSummary"
+                style="@style/RetroLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:background="@color/black"
+                android:padding="10dp"
+                android:text="> SYNC: 250 MS (4 HZ) · METERS: ON · ART: ON" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

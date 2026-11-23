@@ -5,6 +5,8 @@ package com.audiohub.phone
  * The service and streamers write to it; the screen reads it a few times per second.
  */
 object StreamState {
+    @Volatile var onAudioTab = true
+
     @Volatile var sysRunning = false
     @Volatile var micRunning = false
     @Volatile var pcRunning = false

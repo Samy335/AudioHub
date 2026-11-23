@@ -83,20 +83,16 @@ class PcmStreamer(
                     socket = sock
                     failures = 0
 
-                    // Only paired phones are let in; this also derives the per-session AES-256-GCM key.
+                    // Only paired phones are let in; after auth, stream zero-overhead raw PCM.
                     sock.soTimeout = 8000
-                    val sessionKey = PcAuth.authenticate(sock, store)
+                    PcAuth.authenticate(sock, store)
                     sock.soTimeout = 0
 
-                    val hdr = header()
-                    val encrypted = magic == "BAE1" || magic == "BAM2"
-                    val crypto = if (encrypted) StreamCrypto(sessionKey, 1, hdr) else null
-
                     val out = sock.getOutputStream()
-                    out.write(hdr)
+                    out.write(header())
 
                     rec.startRecording()
-                    onStatus(if (encrypted) "LIVE -> $currentHost [AES-256]" else "LIVE -> $currentHost")
+                    onStatus("LIVE -> $currentHost")
 
                     while (running) {
                         val n = rec.read(chunk, 0, chunk.size)
@@ -106,12 +102,8 @@ class PcmStreamer(
                             break
                         }
                         if (n > 0) {
-                            if (crypto != null) {
-                                crypto.writeEncryptedFrame(out, chunk, 0, n)
-                            } else {
-                                out.write(chunk, 0, n)
-                            }
-                            onLevel(peakOf(chunk, n))
+                            out.write(chunk, 0, n)
+                            if (store.visualizers && StreamState.onAudioTab) onLevel(peakOf(chunk, n)) else onLevel(0f)
                         }
                     }
                 } catch (e: PcAuth.Refused) {

@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<BluetoothDeviceItem> _devices = new();
     private readonly ObservableCollection<OutputDeviceInfo> _outputs = new();
     private readonly DispatcherTimer _codeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _cursorTimer = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private bool _loadingOutputs;
     private bool _exiting;
     private bool _cleanedUp;
@@ -89,11 +90,12 @@ public partial class MainWindow : Window
             detail.Text = text ?? "NOT CONNECTED";
         });
 
-        _auth.Changed += () => Dispatcher.BeginInvoke(UpdatePairing);
+        _auth.Changed += () => Dispatcher.BeginInvoke(() => UpdatePairing(refreshDevices: true));
         _auth.Paired += name => Dispatcher.BeginInvoke(() => PairMessage.Text = $"PAIRED: {name}");
         _auth.Refused += remote => Dispatcher.BeginInvoke(() => PairMessage.Text = $"REFUSED A DEVICE AT {remote}");
-        _codeTimer.Tick += (_, _) => UpdatePairing();
-        _codeTimer.Start();
+        _codeTimer.Tick += (_, _) => UpdatePairing(refreshDevices: false);
+        _cursorTimer.Tick += (_, _) => BlinkCursor.Opacity = BlinkCursor.Opacity > 0.5 ? 0 : 1;
+        IsVisibleChanged += (_, _) => SyncUiTimers();
 
         DetailListen.Text = "STOPPED";
         DetailAudio.Text = DetailMic.Text = DetailPcAudio.Text = DetailMixer.Text = "NOT CONNECTED";
@@ -102,7 +104,7 @@ public partial class MainWindow : Window
 
         // First run: show a code straight away so the first phone can pair.
         if (_auth.Devices.Count == 0) _auth.GenerateCode();
-        UpdatePairing();
+        UpdatePairing(refreshDevices: true);
 
         _bt.ConnectionChanged += (id, connected) => Dispatcher.BeginInvoke(() =>
         {
@@ -204,6 +206,7 @@ public partial class MainWindow : Window
         _cleanedUp = true;
 
         _codeTimer.Stop();
+        _cursorTimer.Stop();
 
         _tray?.Dispose(); // removes the icon from the tray so no ghost icon is left behind
         _tray = null;
@@ -412,21 +415,36 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SyncUiTimers()
+    {
+        bool visible = IsVisible && WindowState != WindowState.Minimized;
+        if (visible)
+        {
+            if (!_cursorTimer.IsEnabled) _cursorTimer.Start();
+            if (_auth.GetCode().State == CodeState.Active && !_codeTimer.IsEnabled) _codeTimer.Start();
+        }
+        else
+        {
+            _cursorTimer.Stop();
+            _codeTimer.Stop();
+        }
+    }
+
     // ---- Pairing code ----
     private void NewCode_Click(object sender, RoutedEventArgs e)
     {
         PairMessage.Text = "";
         _auth.GenerateCode();
-        UpdatePairing();
+        UpdatePairing(refreshDevices: false);
     }
 
     private void Forget_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string id }) _auth.Forget(id);
-        UpdatePairing();
+        UpdatePairing(refreshDevices: true);
     }
 
-    private void UpdatePairing()
+    private void UpdatePairing(bool refreshDevices = false)
     {
         var info = _auth.GetCode();
         switch (info.State)
@@ -436,24 +454,31 @@ public partial class MainWindow : Window
                 if (left < TimeSpan.Zero) left = TimeSpan.Zero;
                 CodeText.Text = $"{code[..3]} {code[3..]}";
                 CodeInfoText.Text = $"VALID FOR {(int)left.TotalMinutes}:{left.Seconds:00} MORE";
+                if (IsVisible && WindowState != WindowState.Minimized && !_codeTimer.IsEnabled) _codeTimer.Start();
                 break;
             case CodeState.Locked:
                 CodeText.Text = "--- ---";
                 CodeInfoText.Text = "LOCKED AFTER TOO MANY WRONG TRIES. PRESS NEW CODE.";
+                _codeTimer.Stop();
                 break;
             case CodeState.Expired:
                 CodeText.Text = "--- ---";
                 CodeInfoText.Text = "CODE EXPIRED. PRESS NEW CODE.";
+                _codeTimer.Stop();
                 break;
             default:
                 CodeText.Text = "--- ---";
                 CodeInfoText.Text = "NO CODE. PRESS NEW CODE TO PAIR A PHONE.";
+                _codeTimer.Stop();
                 break;
         }
 
-        var devices = _auth.Devices;
-        PairedList.ItemsSource = devices.ToList();
-        PairedEmpty.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (refreshDevices)
+        {
+            var devices = _auth.Devices;
+            PairedList.ItemsSource = devices.ToList();
+            PairedEmpty.Visibility = devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     // ---- Wi-Fi ----

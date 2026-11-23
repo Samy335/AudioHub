@@ -31,6 +31,7 @@ class MixerClient(
 
     @Volatile private var running = false
     @Volatile private var socket: Socket? = null
+    @Volatile private var activeTab = 0 // 0=audio, 1=mixer, 2=media, 3=power, 4=settings
     private var thread: Thread? = null
     private val writer = Executors.newSingleThreadExecutor()
 
@@ -70,6 +71,34 @@ class MixerClient(
 
     fun sendPower(action: String) {
         send(JSONObject().put("cmd", "power").put("action", action))
+    }
+
+    fun setActiveTab(tab: Int) {
+        activeTab = tab
+        sendConfig()
+    }
+
+    /** Sends tab-aware visualizer / battery-saver config to Windows ControlServer. */
+    fun sendConfig() {
+        val wantApps = activeTab == 1 || activeTab == 2   // MIXER or MEDIA
+        val wantMedia = activeTab == 2                    // MEDIA only
+        val meters = wantApps && store.visualizers
+        val lowPower = store.lowPowerMode
+        val intervalMs = when {
+            !wantApps && !wantMedia -> 2000               // AUDIO / POWER / SETTINGS: heartbeat only
+            lowPower -> 1500
+            !meters -> 1000
+            else -> 250
+        }
+        send(
+            JSONObject()
+                .put("cmd", "config")
+                .put("apps", wantApps)
+                .put("media", wantMedia)
+                .put("meters", meters)
+                .put("sendArt", wantMedia && !lowPower)
+                .put("intervalMs", intervalMs)
+        )
     }
 
     private fun send(json: JSONObject) {
@@ -117,7 +146,8 @@ class MixerClient(
                 failures = 0
 
                 PcAuth.authenticate(sock, store)
-                sock.soTimeout = 5000
+                sock.soTimeout = 8000
+                sendConfig()
 
                 MixerState.connected = true
                 MixerState.status = "LIVE"
@@ -185,9 +215,9 @@ class MixerClient(
                 )
             }
 
-            val list = ArrayList<MixerApp>()
             val array = obj.optJSONArray("apps")
             if (array != null) {
+                val list = ArrayList<MixerApp>(array.length())
                 for (i in 0 until array.length()) {
                     val a = array.getJSONObject(i)
                     list.add(
@@ -201,9 +231,9 @@ class MixerClient(
                         )
                     )
                 }
+                MixerState.apps = list
             }
-            MixerState.apps = list
-            MixerState.device = obj.optString("device", "")
+            if (obj.has("device")) MixerState.device = obj.optString("device", "")
             MixerState.powerAllowed = obj.optBoolean("powerAllowed", true)
 
             val sessionsArr = obj.optJSONArray("mediaSessions")
