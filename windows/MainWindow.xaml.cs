@@ -373,13 +373,19 @@ public partial class MainWindow : Window
         }
 
         bool connected = device?.Status == "Connected";
-        bool busy = device?.Status == "Connecting…";
-        BtToggle.Content = busy ? "[ CONNECTING… ]" : connected ? "[ DISCONNECT ]" : "[ CONNECT ]";
+        bool connecting = device?.Status == "Connecting…";
+        bool disconnecting = device?.Status == "Disconnecting…";
+        bool busy = connecting || disconnecting;
+        BtToggle.Content = connecting ? "[ CONNECTING… ]"
+            : disconnecting ? "[ DISCONNECTING… ]"
+            : connected ? "[ DISCONNECT ]"
+            : "[ CONNECT ]";
         BtToggle.IsEnabled = device != null && !busy;
         SetLight(LightBt, connected, GreenBrush);
         BtStatusLine.Text = device == null ? "SELECT A DEVICE"
             : connected ? $"CONNECTED: {device.Name}"
-            : busy ? "CONNECTING…"
+            : connecting ? "CONNECTING…"
+            : disconnecting ? "DISCONNECTING…"
             : "NOT CONNECTED";
     }
 
@@ -395,9 +401,16 @@ public partial class MainWindow : Window
 
         if (device.Status == "Connected")
         {
-            _bt.Disconnect(device.Id);
-            device.Status = "Paired";
+            device.Status = "Disconnecting…";
             BtMessage.Text = "";
+            try
+            {
+                await _bt.DisconnectAsync(device.Id);
+            }
+            finally
+            {
+                device.Status = "Paired";
+            }
             return;
         }
 

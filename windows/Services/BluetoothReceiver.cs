@@ -1,7 +1,7 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using NAudio.CoreAudioApi;
 using Windows.Devices.Enumeration;
+using Windows.Foundation;
 using Windows.Media.Audio;
 
 namespace AudioHub.Services;
@@ -34,7 +34,15 @@ public sealed class BluetoothDeviceItem : INotifyPropertyChanged
 /// </summary>
 public sealed class BluetoothReceiver : IDisposable
 {
-    private readonly Dictionary<string, AudioPlaybackConnection> _connections = new();
+    private sealed class Entry
+    {
+        public required AudioPlaybackConnection Connection { get; init; }
+        public required TypedEventHandler<AudioPlaybackConnection, object> Handler { get; init; }
+    }
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, Entry> _connections = new();
+    private Task _pendingClose = Task.CompletedTask;
     private long _lastClosedTick;
 
     /// <summary>Raised with (deviceId, isConnected) whenever a connection opens or closes.</summary>
@@ -44,50 +52,70 @@ public sealed class BluetoothReceiver : IDisposable
     {
         var infos = await DeviceInformation.FindAllAsync(AudioPlaybackConnection.GetDeviceSelector());
 
-        return infos
-            .Select(i => new BluetoothDeviceItem
-            {
-                Id = i.Id,
-                Name = string.IsNullOrWhiteSpace(i.Name) ? "Unknown device" : i.Name,
-                Status = _connections.ContainsKey(i.Id) ? "Connected" : "Paired"
-            })
-            .ToList();
+        lock (_lock)
+        {
+            return infos
+                .Select(i => new BluetoothDeviceItem
+                {
+                    Id = i.Id,
+                    Name = string.IsNullOrWhiteSpace(i.Name) ? "Unknown device" : i.Name,
+                    Status = _connections.ContainsKey(i.Id) ? "Connected" : "Paired"
+                })
+                .ToList();
+        }
     }
 
     public async Task ConnectAsync(string deviceId)
     {
-        if (_connections.ContainsKey(deviceId)) return;
+        lock (_lock)
+        {
+            if (_connections.ContainsKey(deviceId)) return;
+        }
 
-        // Windows needs a moment to finish tearing down the previous link; reconnecting too fast
-        // leaves the new audio session silent.
-        long sinceClose = Environment.TickCount64 - _lastClosedTick;
+        // Wait for any in-flight disconnect/Dispose to fully finish first.
+        Task closing;
+        lock (_lock) closing = _pendingClose;
+        try { await closing; } catch { }
+
+        // Windows needs a brief settle window AFTER the previous AudioPlaybackConnection is fully
+        // disposed; reconnecting too fast leaves the A2DP sink pipeline connected but silent.
+        long sinceClose = Environment.TickCount64 - Volatile.Read(ref _lastClosedTick);
         if (sinceClose < 1500) await Task.Delay((int)(1500 - sinceClose));
 
         var connection = AudioPlaybackConnection.TryCreateFromId(deviceId)
             ?? throw new InvalidOperationException("Windows could not create a connection for this device.");
 
-        connection.StateChanged += (sender, _) =>
+        TypedEventHandler<AudioPlaybackConnection, object> handler = (sender, _) =>
         {
-            if (sender.State == AudioPlaybackConnectionState.Closed)
+            if (sender.State != AudioPlaybackConnectionState.Closed) return;
+
+            bool removed = false;
+            lock (_lock)
             {
-                // Ignore a late event from an old connection: it must not drop a newer one.
-                if (_connections.TryGetValue(deviceId, out var current) && ReferenceEquals(current, sender))
+                if (_connections.TryGetValue(deviceId, out var current) && ReferenceEquals(current.Connection, sender))
                 {
                     _connections.Remove(deviceId);
-                    _lastClosedTick = Environment.TickCount64;
-                    ConnectionChanged?.Invoke(deviceId, false);
+                    removed = true;
                 }
-                try { sender.Dispose(); } catch { /* already disposed */ }
+            }
+
+            if (removed)
+            {
+                ConnectionChanged?.Invoke(deviceId, false);
+                _ = DisposeConnectionAsync(sender, null);
             }
         };
+        connection.StateChanged += handler;
 
-        // StartAsync lets the phone see this PC as an audio output; OpenAsync opens the link from our side.
+        // StartAsync publishes this PC as an A2DP sink; give Bluetooth a brief moment before OpenAsync
+        // so the phone negotiates the audio stream cleanly after a previous disconnect.
         await connection.StartAsync();
+        await Task.Delay(250);
         var result = await connection.OpenAsync();
 
         if (result.Status != AudioPlaybackConnectionOpenResultStatus.Success)
         {
-            connection.Dispose();
+            await DisposeConnectionAsync(connection, handler);
             throw new InvalidOperationException(result.Status switch
             {
                 AudioPlaybackConnectionOpenResultStatus.RequestTimedOut =>
@@ -98,30 +126,76 @@ public sealed class BluetoothReceiver : IDisposable
             });
         }
 
-        _connections[deviceId] = connection;
+        lock (_lock)
+        {
+            _connections[deviceId] = new Entry { Connection = connection, Handler = handler };
+        }
         ConnectionChanged?.Invoke(deviceId, true);
 
         _ = Task.Run(RefreshOwnAudioSessionAsync);
     }
 
     /// <summary>
-    /// Sound check after connecting: if Audio Hub's own audio session stays silent for a few seconds,
-    /// mute and unmute it once (the same nudge you would do in the volume mixer). Only one attempt per
-    /// connection, and never if the user muted Audio Hub on purpose.
+    /// Disconnects asynchronously on a background thread so WinRT's 2-4 second A2DP teardown
+    /// never freezes the UI, and records the close timestamp AFTER Dispose() actually finishes.
+    /// </summary>
+    public async Task DisconnectAsync(string deviceId)
+    {
+        Entry? entry;
+        lock (_lock)
+        {
+            if (!_connections.Remove(deviceId, out entry)) return;
+        }
+
+        var disposeTask = DisposeConnectionAsync(entry.Connection, entry.Handler);
+        lock (_lock) _pendingClose = disposeTask;
+
+        await disposeTask;
+        ConnectionChanged?.Invoke(deviceId, false);
+    }
+
+    private Task DisposeConnectionAsync(AudioPlaybackConnection connection, TypedEventHandler<AudioPlaybackConnection, object>? handler)
+    {
+        return Task.Run(() =>
+        {
+            try
+            {
+                if (handler != null) connection.StateChanged -= handler;
+            }
+            catch { }
+
+            try
+            {
+                connection.Dispose();
+            }
+            catch { }
+
+            // Record AFTER Dispose() finishes so the reconnect settle timer actually runs post-teardown.
+            Volatile.Write(ref _lastClosedTick, Environment.TickCount64);
+        });
+    }
+
+    /// <summary>
+    /// Sound check after connecting: refreshes Windows audio sessions and, if Audio Hub's own
+    /// A2DP sink session stays silent, nudges it (mute/unmute once) so Windows re-binds playback.
+    /// Never overrides if the user muted Audio Hub on purpose.
     /// </summary>
     private static async Task RefreshOwnAudioSessionAsync()
     {
         try
         {
-            await Task.Delay(3000);
+            await Task.Delay(1200);
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             int pid = Environment.ProcessId;
 
-            // Listen for 2 seconds. Any sound from our session means everything is fine.
+            var manager = device.AudioSessionManager;
+
+            // Listen for 2 seconds. Any sound from our session means everything is working.
             for (int tick = 0; tick < 20; tick++)
             {
-                var sessions = device.AudioSessionManager.Sessions;
+                if (tick == 0 || tick == 10) manager.RefreshSessions();
+                var sessions = manager.Sessions;
                 for (int i = 0; i < sessions.Count; i++)
                 {
                     var s = sessions[i];
@@ -130,7 +204,8 @@ public sealed class BluetoothReceiver : IDisposable
                 await Task.Delay(100);
             }
 
-            var all = device.AudioSessionManager.Sessions;
+            manager.RefreshSessions();
+            var all = manager.Sessions;
             for (int i = 0; i < all.Count; i++)
             {
                 var session = all[i];
@@ -150,19 +225,18 @@ public sealed class BluetoothReceiver : IDisposable
         }
     }
 
-    public void Disconnect(string deviceId)
-    {
-        if (_connections.Remove(deviceId, out var connection))
-        {
-            _lastClosedTick = Environment.TickCount64;
-            connection.Dispose();
-            ConnectionChanged?.Invoke(deviceId, false);
-        }
-    }
-
     public void Dispose()
     {
-        foreach (var connection in _connections.Values) connection.Dispose();
-        _connections.Clear();
+        List<Entry> entries;
+        lock (_lock)
+        {
+            entries = _connections.Values.ToList();
+            _connections.Clear();
+        }
+        foreach (var entry in entries)
+        {
+            try { entry.Connection.StateChanged -= entry.Handler; } catch { }
+            try { entry.Connection.Dispose(); } catch { }
+        }
     }
 }
