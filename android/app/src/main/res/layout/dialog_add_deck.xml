@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Retro dark-theme popup for adding a new Stream Deck app or shortcut button. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/bg"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/retro_panel"
+        android:orientation="vertical"
+        android:paddingLeft="18dp"
+        android:paddingTop="18dp"
+        android:paddingRight="22dp"
+        android:paddingBottom="22dp">
+
+        <TextView
+            style="@style/RetroHeading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="[ + ADD DECK BUTTON ]" />
+
+        <TextView
+            style="@style/RetroLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="4dp"
+            android:text="1. CATEGORY" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/retro_input"
+            android:padding="2dp">
+
+            <Spinner
+                android:id="@+id/addDeckCatSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:popupBackground="@color/panel" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/addDeckPresetLabel"
+            style="@style/RetroLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:text="2. PICK APP OR SHORTCUT" />
+
+        <LinearLayout
+            android:id="@+id/addDeckPresetWrap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/retro_input"
+            android:padding="2dp">
+
+            <Spinner
+                android:id="@+id/addDeckPresetSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:popupBackground="@color/panel" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/addDeckCustomTypeLabel"
+            style="@style/RetroLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:text="2. ACTION TYPE"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/addDeckCustomTypeWrap"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/retro_input"
+            android:padding="2dp"
+            android:visibility="gone">
+
+            <Spinner
+                android:id="@+id/addDeckCustomTypeSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:popupBackground="@color/panel" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/RetroLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:text="BUTTON NAME" />
+
+        <EditText
+            android:id="@+id/addDeckNameInput"
+            style="@style/RetroInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="e.g. SPOTIFY or MUTE OBS"
+            android:inputType="textCapCharacters"
+            android:maxLength="24" />
+
+        <TextView
+            android:id="@+id/addDeckValueLabel"
+            style="@style/RetroLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:text="SHORTCUT / PATH / URL"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/addDeckValueInput"
+            style="@style/RetroInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="CTRL+SHIFT+M or app.exe or https://..."
+            android:inputType="textUri"
+            android:visibility="gone" />
+
+        <TextView
+            style="@style/RetroLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="4dp"
+            android:text="TILE COLOR" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/retro_input"
+            android:padding="2dp">
+
+            <Spinner
+                android:id="@+id/addDeckColorSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:popupBackground="@color/panel" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/addDeckCancelBtn"
+                style="@style/RetroButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="8dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:text="[ CANCEL ]"
+                android:textColor="@color/muted" />
+
+            <Button
+                android:id="@+id/addDeckConfirmBtn"
+                style="@style/RetroButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.3"
+                android:minWidth="0dp"
+                android:text="[ + ADD ]" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

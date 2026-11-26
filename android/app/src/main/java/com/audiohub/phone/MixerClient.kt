@@ -77,7 +77,7 @@ class MixerClient(
         send(JSONObject().put("cmd", "deck_run").put("id", id))
     }
 
-    fun addDeck(label: String, type: String, value: String, color: String) {
+    fun addDeck(label: String, type: String, value: String, color: String, category: String) {
         send(
             JSONObject()
                 .put("cmd", "deck_add")
@@ -85,6 +85,7 @@ class MixerClient(
                 .put("type", type)
                 .put("value", value)
                 .put("color", color)
+                .put("category", category)
         )
     }
 
@@ -304,20 +305,45 @@ class MixerClient(
 
             val deckArr = obj.optJSONArray("deckButtons")
             if (deckArr != null) {
+                val prevById = MixerState.deckButtons.associateBy { it.id }
                 val deckList = ArrayList<DeckButtonInfo>(deckArr.length())
                 for (i in 0 until deckArr.length()) {
                     val b = deckArr.getJSONObject(i)
+                    val id = b.optString("id", "")
+                    val iconB64 = if (b.isNull("icon")) "" else b.optString("icon", "")
+                    val iconBmp = if (iconB64.isNotEmpty()) {
+                        try {
+                            val bytes = Base64.decode(iconB64, Base64.DEFAULT)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        } catch (_: Exception) {
+                            prevById[id]?.icon
+                        }
+                    } else {
+                        prevById[id]?.icon
+                    }
                     deckList.add(
                         DeckButtonInfo(
-                            id = b.optString("id", ""),
+                            id = id,
                             label = b.optString("label", "SHORTCUT"),
                             type = b.optString("type", "hotkey"),
                             value = b.optString("value", ""),
-                            color = b.optString("color", "green")
+                            color = b.optString("color", "green"),
+                            category = b.optString("category", "Custom"),
+                            icon = iconBmp
                         )
                     )
                 }
                 MixerState.deckButtons = deckList
+            }
+
+            val pcAppsArr = obj.optJSONArray("pcApps")
+            if (pcAppsArr != null) {
+                val appsList = ArrayList<PcAppInfo>(pcAppsArr.length())
+                for (i in 0 until pcAppsArr.length()) {
+                    val a = pcAppsArr.getJSONObject(i)
+                    appsList.add(PcAppInfo(a.optString("name", ""), a.optString("path", "")))
+                }
+                MixerState.pcApps = appsList
             }
 
             val discObj = obj.optJSONObject("discord")

@@ -86,6 +86,7 @@ public sealed class ControlServer : IDisposable
         public volatile bool IncludeMedia = false;
         public volatile bool IncludeDeck = false;
         public volatile bool IncludeDiscord = false;
+        public volatile bool PcAppsSent = false;
         public volatile bool SendArt = true;
         public volatile int IntervalMs = 1500;
     }
@@ -123,10 +124,11 @@ public sealed class ControlServer : IDisposable
                 // Commands arrive on their own task; this loop only sends state, so writes never overlap.
                 var commands = ReadCommandsAsync(reader, opts, wake, sessionToken);
                 var lastArtHashesSent = new Dictionary<string, string>();
+                var sentDeckIconIds = new HashSet<string>();
 
                 while (!sessionToken.IsCancellationRequested && !commands.IsCompleted)
                 {
-                    var bytes = Encoding.UTF8.GetBytes(BuildState(lastArtHashesSent, opts) + "\n");
+                    var bytes = Encoding.UTF8.GetBytes(BuildState(lastArtHashesSent, sentDeckIconIds, opts) + "\n");
                     await stream.WriteAsync(bytes, sessionToken);
                     int delay = Math.Clamp(opts.IntervalMs, 200, 3000);
                     await wake.WaitAsync(delay, sessionToken);
@@ -198,6 +200,7 @@ public sealed class ControlServer : IDisposable
                     var type = (root.GetProperty("type").GetString() ?? "hotkey").Trim().ToLowerInvariant();
                     var value = (root.GetProperty("value").GetString() ?? "").Trim();
                     var color = root.TryGetProperty("color", out var cEl) ? (cEl.GetString() ?? "green") : "green";
+                    var category = root.TryGetProperty("category", out var catEl) ? (catEl.GetString() ?? "Custom") : "Custom";
                     if (label.Length > 0 && value.Length > 0)
                     {
                         var list = _settings.GetOrCreateDeckButtons();
@@ -207,7 +210,8 @@ public sealed class ControlServer : IDisposable
                             Label = label.Length > 24 ? label[..24] : label,
                             Type = type is "hotkey" or "app" or "url" ? type : "hotkey",
                             Value = value,
-                            Color = color
+                            Color = color,
+                            Category = string.IsNullOrWhiteSpace(category) ? "Custom" : category
                         });
                         _settings.Save();
                     }
@@ -255,20 +259,40 @@ public sealed class ControlServer : IDisposable
         }
     }
 
-    private string BuildState(Dictionary<string, string> lastArtHashesSent, ClientOptions opts)
+    private string BuildState(Dictionary<string, string> lastArtHashesSent, HashSet<string> sentDeckIconIds, ClientOptions opts)
     {
         try
         {
             object? deckPayload = opts.IncludeDeck
-                ? _settings.GetOrCreateDeckButtons().Select(b => new
+                ? _settings.GetOrCreateDeckButtons().Select(b =>
                 {
-                    id = b.Id,
-                    label = b.Label,
-                    type = b.Type,
-                    value = b.Value,
-                    color = b.Color
+                    string? iconB64 = null;
+                    if (b.Type == "app" && sentDeckIconIds.Add(b.Id))
+                    {
+                        iconB64 = StreamDeckService.GetAppIconBase64(b.Value);
+                    }
+                    return new
+                    {
+                        id = b.Id,
+                        label = b.Label,
+                        type = b.Type,
+                        value = b.Value,
+                        color = b.Color,
+                        category = string.IsNullOrWhiteSpace(b.Category) ? "Custom" : b.Category,
+                        icon = iconB64
+                    };
                 }).ToList()
                 : null;
+
+            // Send the installed PC Start Menu apps list ONCE per connection when the phone opens DECK.
+            object? pcAppsPayload = null;
+            if (opts.IncludeDeck && !opts.PcAppsSent)
+            {
+                opts.PcAppsSent = true;
+                pcAppsPayload = StreamDeckService.GetInstalledApps()
+                    .Select(a => new { name = a.Name, path = a.Path })
+                    .ToList();
+            }
 
             object? discordPayload = null;
             if (opts.IncludeDiscord)
@@ -300,6 +324,7 @@ public sealed class ControlServer : IDisposable
                     type = "state",
                     powerAllowed = _allowRemotePower(),
                     deckButtons = deckPayload,
+                    pcApps = pcAppsPayload,
                     discord = discordPayload
                 });
             }

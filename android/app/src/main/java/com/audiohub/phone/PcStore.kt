@@ -81,6 +81,27 @@ class PcStore(context: Context) {
             prefs.edit().putBoolean("encryptAudio", value).apply()
         }
 
+    /** Optional tab visibility toggles so users can hide features they don't use. */
+    var showTabMixer: Boolean
+        get() = prefs.getBoolean("showTabMixer", true)
+        set(value) { prefs.edit().putBoolean("showTabMixer", value).apply() }
+
+    var showTabMedia: Boolean
+        get() = prefs.getBoolean("showTabMedia", true)
+        set(value) { prefs.edit().putBoolean("showTabMedia", value).apply() }
+
+    var showTabDeck: Boolean
+        get() = prefs.getBoolean("showTabDeck", true)
+        set(value) { prefs.edit().putBoolean("showTabDeck", value).apply() }
+
+    var showTabDiscord: Boolean
+        get() = prefs.getBoolean("showTabDiscord", true)
+        set(value) { prefs.edit().putBoolean("showTabDiscord", value).apply() }
+
+    var showTabPower: Boolean
+        get() = prefs.getBoolean("showTabPower", true)
+        set(value) { prefs.edit().putBoolean("showTabPower", value).apply() }
+
     val paired: Boolean get() = key != null
 
     /** Forgets the pairing (the PC refused this phone, or it was forgotten on the PC). */

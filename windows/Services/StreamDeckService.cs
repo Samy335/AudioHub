@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace AudioHub.Services;
+
+public sealed record InstalledAppInfo(string Name, string Path);
 
 public sealed class DeckButton
 {
@@ -9,27 +12,172 @@ public sealed class DeckButton
     public string Label { get; set; } = "SHORTCUT";
     /// <summary>"hotkey", "app", or "url"</summary>
     public string Type { get; set; } = "hotkey";
-    /// <summary>Hotkey combo (e.g. "CTRL+SHIFT+M"), exe/command path, or URL.</summary>
+    /// <summary>Hotkey combo (e.g. "CTRL+SHIFT+M"), exe/lnk path, or URL.</summary>
     public string Value { get; set; } = "";
     /// <summary>Retro accent: "green", "amber", "red", "cyan", "purple"</summary>
     public string Color { get; set; } = "green";
+    /// <summary>Category: "Apps", "Windows", "Media", "Gaming", or "Custom"</summary>
+    public string Category { get; set; } = "Windows";
 }
 
 /// <summary>
 /// Executes Stream Deck custom actions on Windows: global keyboard shortcuts (via Win32 SendInput),
-/// launching applications/commands, or opening URLs.
+/// launching applications/Start Menu shortcuts, or opening URLs. Also scans installed Start Menu apps
+/// and extracts their real Windows icons for the Android Stream Deck tiles.
 /// </summary>
 public static class StreamDeckService
 {
+    private static readonly object _appsLock = new();
+    private static readonly Dictionary<string, string?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+    private static List<InstalledAppInfo>? _cachedApps;
+
     public static List<DeckButton> CreateDefaults() => new()
     {
-        new DeckButton { Id = "d1", Label = "SCREENSHOT", Type = "hotkey", Value = "WIN+SHIFT+S", Color = "cyan" },
-        new DeckButton { Id = "d2", Label = "DESKTOP", Type = "hotkey", Value = "WIN+D", Color = "green" },
-        new DeckButton { Id = "d3", Label = "TASK MGR", Type = "hotkey", Value = "CTRL+SHIFT+ESC", Color = "amber" },
-        new DeckButton { Id = "d4", Label = "ALT + TAB", Type = "hotkey", Value = "ALT+TAB", Color = "green" },
-        new DeckButton { Id = "d5", Label = "NOTEPAD", Type = "app", Value = "notepad.exe", Color = "purple" },
-        new DeckButton { Id = "d6", Label = "YOUTUBE", Type = "url", Value = "https://youtube.com", Color = "red" }
+        new DeckButton { Id = "d1", Label = "SCREENSHOT", Type = "hotkey", Value = "WIN+SHIFT+S", Color = "cyan", Category = "Windows" },
+        new DeckButton { Id = "d2", Label = "DESKTOP", Type = "hotkey", Value = "WIN+D", Color = "green", Category = "Windows" },
+        new DeckButton { Id = "d3", Label = "TASK MGR", Type = "hotkey", Value = "CTRL+SHIFT+ESC", Color = "amber", Category = "Windows" },
+        new DeckButton { Id = "d4", Label = "ALT + TAB", Type = "hotkey", Value = "ALT+TAB", Color = "green", Category = "Windows" },
+        new DeckButton { Id = "d5", Label = "NOTEPAD", Type = "app", Value = "notepad.exe", Color = "purple", Category = "Apps" },
+        new DeckButton { Id = "d6", Label = "YOUTUBE", Type = "url", Value = "https://youtube.com", Color = "red", Category = "Media" }
     };
+
+    /// <summary>Scans Windows Start Menu shortcuts (.lnk) once so the phone can pick installed PC apps from a dropdown.</summary>
+    public static IReadOnlyList<InstalledAppInfo> GetInstalledApps(bool forceRefresh = false)
+    {
+        lock (_appsLock)
+        {
+            if (_cachedApps != null && !forceRefresh) return _cachedApps;
+
+            var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var roots = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+                Environment.GetFolderPath(Environment.SpecialFolder.StartMenu)
+            };
+
+            foreach (var root in roots)
+            {
+                if (string.IsNullOrEmpty(root)) continue;
+                var programs = Path.Combine(root, "Programs");
+                if (!Directory.Exists(programs)) continue;
+                try
+                {
+                    foreach (var lnk in Directory.EnumerateFiles(programs, "*.lnk", SearchOption.AllDirectories))
+                    {
+                        string name = Path.GetFileNameWithoutExtension(lnk).Trim();
+                        if (string.IsNullOrEmpty(name)) continue;
+                        if (IsNoiseShortcut(name)) continue;
+                        if (!found.ContainsKey(name)) found[name] = lnk;
+                    }
+                }
+                catch { }
+            }
+
+            _cachedApps = found
+                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Take(120)
+                .Select(kv => new InstalledAppInfo(kv.Key, kv.Value))
+                .ToList();
+            return _cachedApps;
+        }
+    }
+
+    private static bool IsNoiseShortcut(string name)
+    {
+        string low = name.ToLowerInvariant();
+        return low.Contains("uninstall") || low.Contains("readme") || low.Contains("help")
+            || low.Contains("documentation") || low.Contains("manual") || low.Contains("website")
+            || low.Contains("license") || low.Contains("release notes") || low.Contains("command prompt");
+    }
+
+    /// <summary>
+    /// Extracts the Windows shell icon for an app (.lnk or .exe) as a compact 48x48 PNG base64 string.
+    /// Cached per path so it costs zero CPU on subsequent reads.
+    /// </summary>
+    public static string? GetAppIconBase64(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        string key = path.Trim();
+        lock (_appsLock)
+        {
+            if (_iconCache.TryGetValue(key, out var cached)) return cached;
+        }
+
+        string? result = ExtractShellIconPngBase64(key);
+        lock (_appsLock)
+        {
+            _iconCache[key] = result;
+        }
+        return result;
+    }
+
+    private static string? ExtractShellIconPngBase64(string path)
+    {
+        try
+        {
+            string resolved = path;
+            if (!File.Exists(resolved))
+            {
+                // Resolve common system exes like "notepad.exe" / "calc.exe" in System32.
+                var sysPath = Path.Combine(Environment.SystemDirectory, resolved);
+                if (File.Exists(sysPath)) resolved = sysPath;
+                else
+                {
+                    var winPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), resolved);
+                    if (File.Exists(winPath)) resolved = winPath;
+                }
+            }
+
+            var shfi = new SHFILEINFO();
+            IntPtr hImg = SHGetFileInfo(resolved, 0, ref shfi, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_ICON | SHGFI_LARGEICON);
+            if (hImg == IntPtr.Zero || shfi.hIcon == IntPtr.Zero) return null;
+
+            try
+            {
+                using var ico = System.Drawing.Icon.FromHandle(shfi.hIcon);
+                using var bmp = ico.ToBitmap();
+                using var resized = new System.Drawing.Bitmap(48, 48);
+                using (var g = System.Drawing.Graphics.FromImage(resized))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.Clear(System.Drawing.Color.Transparent);
+                    g.DrawImage(bmp, 0, 0, 48, 48);
+                }
+                using var ms = new MemoryStream();
+                resized.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                return Convert.ToBase64String(ms.ToArray());
+            }
+            finally
+            {
+                DestroyIcon(shfi.hIcon);
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private const uint SHGFI_ICON = 0x000000100;
+    private const uint SHGFI_LARGEICON = 0x000000000;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEINFO
+    {
+        public IntPtr hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+        public string szTypeName;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
 
     public static void Execute(DeckButton button)
     {

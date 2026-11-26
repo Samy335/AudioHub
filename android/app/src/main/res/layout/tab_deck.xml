@@ -63,8 +63,36 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="10dp"
                 android:text="TAP A BUTTON TO RUN IT ON YOUR PC. LONG-PRESS ANY BUTTON TO DELETE IT." />
+
+            <!-- Category filter dropdown -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@color/black"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingLeft="10dp"
+                android:paddingTop="4dp"
+                android:paddingRight="6dp"
+                android:paddingBottom="4dp">
+
+                <TextView
+                    style="@style/RetroLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="8dp"
+                    android:text="CATEGORY:" />
+
+                <Spinner
+                    android:id="@+id/deckCategorySpinner"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:popupBackground="@color/panel" />
+            </LinearLayout>
 
             <!-- 2-column dynamic Stream Deck grid -->
             <LinearLayout

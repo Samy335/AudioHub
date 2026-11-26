@@ -31,7 +31,15 @@ data class DeckButtonInfo(
     val label: String,
     val type: String,
     val value: String,
-    val color: String
+    val color: String,
+    val category: String = "Custom",
+    val icon: Bitmap? = null
+)
+
+/** One installed Windows Start Menu app discovered on the PC for quick Stream Deck adding. */
+data class PcAppInfo(
+    val name: String,
+    val path: String
 )
 
 /** One member currently in the user's Discord voice channel. */
@@ -63,5 +71,6 @@ object MixerState {
     @Volatile var apps: List<MixerApp> = emptyList()
     @Volatile var mediaSessions: List<MediaInfo> = emptyList()
     @Volatile var deckButtons: List<DeckButtonInfo> = emptyList()
+    @Volatile var pcApps: List<PcAppInfo> = emptyList()
     @Volatile var discord = DiscordInfo()
 }

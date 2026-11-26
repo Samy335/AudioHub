@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Retro dark-theme confirmation / picker popup matching Audio Hub's terminal UI. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/retro_panel"
+    android:orientation="vertical"
+    android:paddingLeft="18dp"
+    android:paddingTop="18dp"
+    android:paddingRight="22dp"
+    android:paddingBottom="22dp">
+
+    <TextView
+        android:id="@+id/retroDlgTitle"
+        style="@style/RetroHeading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="[ CONFIRM ]" />
+
+    <TextView
+        android:id="@+id/retroDlgMessage"
+        style="@style/RetroBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="" />
+
+    <!-- Optional list container for Choose PC / multi-item pickers -->
+    <LinearLayout
+        android:id="@+id/retroDlgList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/retroDlgButtons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/retroDlgCancel"
+            style="@style/RetroButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginRight="8dp"
+            android:layout_weight="1"
+            android:minWidth="0dp"
+            android:text="[ CANCEL ]"
+            android:textColor="@color/muted" />
+
+        <Button
+            android:id="@+id/retroDlgOk"
+            style="@style/RetroButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.2"
+            android:minWidth="0dp"
+            android:text="[ CONFIRM ]" />
+    </LinearLayout>
+
+</LinearLayout>

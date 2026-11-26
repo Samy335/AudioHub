@@ -141,7 +141,9 @@ class MainActivity : Activity() {
     // Deck tab (Stream Deck custom shortcuts)
     private lateinit var deckStatus: TextView
     private lateinit var deckAddBtn: Button
+    private lateinit var deckCategorySpinner: android.widget.Spinner
     private lateinit var deckGrid: LinearLayout
+    private var selectedDeckCategory = "All"
     private var lastDeckKey = ""
 
     // Discord tab (Mute/Deafen/Stream + Voice Channel roster)
@@ -162,6 +164,11 @@ class MainActivity : Activity() {
     private lateinit var visualizersCheck: android.widget.CheckBox
     private lateinit var lowPowerCheck: android.widget.CheckBox
     private lateinit var scanlinesCheck: android.widget.CheckBox
+    private lateinit var showMixerTabCheck: android.widget.CheckBox
+    private lateinit var showMediaTabCheck: android.widget.CheckBox
+    private lateinit var showDeckTabCheck: android.widget.CheckBox
+    private lateinit var showDiscordTabCheck: android.widget.CheckBox
+    private lateinit var showPowerTabCheck: android.widget.CheckBox
     private lateinit var settingsSummary: TextView
 
     private lateinit var store: PcStore
@@ -248,6 +255,7 @@ class MainActivity : Activity() {
         powerShutdownBtn = findViewById(R.id.powerShutdownBtn)
         deckStatus = findViewById(R.id.deckStatus)
         deckAddBtn = findViewById(R.id.deckAddBtn)
+        deckCategorySpinner = findViewById(R.id.deckCategorySpinner)
         deckGrid = findViewById(R.id.deckGrid)
         discordStatus = findViewById(R.id.discordStatus)
         discordModeBadge = findViewById(R.id.discordModeBadge)
@@ -263,6 +271,11 @@ class MainActivity : Activity() {
         visualizersCheck = findViewById(R.id.visualizersCheck)
         lowPowerCheck = findViewById(R.id.lowPowerCheck)
         scanlinesCheck = findViewById(R.id.scanlinesCheck)
+        showMixerTabCheck = findViewById(R.id.showMixerTabCheck)
+        showMediaTabCheck = findViewById(R.id.showMediaTabCheck)
+        showDeckTabCheck = findViewById(R.id.showDeckTabCheck)
+        showDiscordTabCheck = findViewById(R.id.showDiscordTabCheck)
+        showPowerTabCheck = findViewById(R.id.showPowerTabCheck)
         settingsSummary = findViewById(R.id.settingsSummary)
         setupRemoteControls()
         setupDeckAndDiscordControls()
@@ -572,41 +585,41 @@ class MainActivity : Activity() {
 
         powerSleepBtn.setOnClickListener {
             if (!MixerState.connected || !MixerState.powerAllowed) return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Sleep PC?")
-                .setMessage("Put your PC to sleep now?")
-                .setPositiveButton("SLEEP") { _, _ ->
-                    mixerClient?.sendPower("sleep")
-                    toast("PUTTING PC TO SLEEP...")
-                }
-                .setNegativeButton("CANCEL", null)
-                .show()
+            showRetroConfirm(
+                title = "[ SLEEP PC? ]",
+                message = "PUT YOUR PC TO SLEEP NOW?",
+                confirmText = "[ SLEEP ]",
+                destructive = false
+            ) {
+                mixerClient?.sendPower("sleep")
+                toast("PUTTING PC TO SLEEP...")
+            }
         }
 
         powerRestartBtn.setOnClickListener {
             if (!MixerState.connected || !MixerState.powerAllowed) return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Restart PC?")
-                .setMessage("Restart your PC now? Unsaved work on the PC may be lost.")
-                .setPositiveButton("RESTART") { _, _ ->
-                    mixerClient?.sendPower("restart")
-                    toast("RESTARTING PC...")
-                }
-                .setNegativeButton("CANCEL", null)
-                .show()
+            showRetroConfirm(
+                title = "[ RESTART PC? ]",
+                message = "RESTART YOUR PC NOW? UNSAVED WORK ON THE PC MAY BE LOST.",
+                confirmText = "[ RESTART ]",
+                destructive = true
+            ) {
+                mixerClient?.sendPower("restart")
+                toast("RESTARTING PC...")
+            }
         }
 
         powerShutdownBtn.setOnClickListener {
             if (!MixerState.connected || !MixerState.powerAllowed) return@setOnClickListener
-            AlertDialog.Builder(this)
-                .setTitle("Shut down PC?")
-                .setMessage("Shut down your PC now? Unsaved work on the PC may be lost.")
-                .setPositiveButton("SHUTDOWN") { _, _ ->
-                    mixerClient?.sendPower("shutdown")
-                    toast("SHUTTING DOWN PC...")
-                }
-                .setNegativeButton("CANCEL", null)
-                .show()
+            showRetroConfirm(
+                title = "[ SHUTDOWN PC? ]",
+                message = "SHUT DOWN YOUR PC NOW? UNSAVED WORK ON THE PC MAY BE LOST.",
+                confirmText = "[ SHUTDOWN ]",
+                destructive = true
+            ) {
+                mixerClient?.sendPower("shutdown")
+                toast("SHUTTING DOWN PC...")
+            }
         }
     }
 
@@ -776,7 +789,48 @@ class MainActivity : Activity() {
         }
     }
 
+    private data class DeckPreset(
+        val display: String,
+        val label: String,
+        val type: String,
+        val value: String,
+        val color: String,
+        val category: String
+    )
+
     private fun setupDeckAndDiscordControls() {
+        val filterCategories = arrayOf("All", "Apps", "Windows", "Media", "Gaming", "Custom")
+        val filterAdapter = object : android.widget.ArrayAdapter<String>(
+            this, android.R.layout.simple_spinner_item, filterCategories.map { it.uppercase() }
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(getColor(R.color.green))
+                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.textSize = 13f
+                return v
+            }
+            override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent) as TextView
+                v.setTextColor(getColor(R.color.text))
+                v.setBackgroundColor(getColor(R.color.panel))
+                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.textSize = 13f
+                val pad = (12 * resources.displayMetrics.density).roundToInt()
+                v.setPadding(pad, pad, pad, pad)
+                return v
+            }
+        }
+        deckCategorySpinner.adapter = filterAdapter
+        deckCategorySpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                selectedDeckCategory = filterCategories[pos]
+                lastDeckKey = "" // force redraw
+                if (tab == TAB_DECK) renderDeck()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
         deckAddBtn.setOnClickListener { showAddDeckDialog() }
 
         discordMuteBtn.setOnClickListener {
@@ -799,45 +853,245 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun retroSpinnerAdapter(items: List<String>): android.widget.ArrayAdapter<String> =
+        object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.setTextColor(getColor(R.color.green))
+                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.textSize = 13f
+                val pad = (8 * resources.displayMetrics.density).roundToInt()
+                v.setPadding(pad, pad, pad, pad)
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val v = super.getDropDownView(position, convertView, parent) as TextView
+                v.setTextColor(getColor(R.color.text))
+                v.setBackgroundColor(getColor(R.color.panel))
+                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.textSize = 13f
+                val pad = (12 * resources.displayMetrics.density).roundToInt()
+                v.setPadding(pad, pad, pad, pad)
+                return v
+            }
+        }
+
+    private fun showRetroConfirm(
+        title: String,
+        message: String,
+        confirmText: String,
+        destructive: Boolean,
+        onConfirm: () -> Unit
+    ) {
+        val view = layoutInflater.inflate(R.layout.dialog_retro_confirm, null)
+        val titleTv = view.findViewById<TextView>(R.id.retroDlgTitle)
+        val msgTv = view.findViewById<TextView>(R.id.retroDlgMessage)
+        val cancelBtn = view.findViewById<Button>(R.id.retroDlgCancel)
+        val okBtn = view.findViewById<Button>(R.id.retroDlgOk)
+
+        titleTv.text = title
+        if (destructive) titleTv.setTextColor(getColor(R.color.red))
+        msgTv.text = message
+        okBtn.text = confirmText
+        if (destructive) okBtn.setTextColor(getColor(R.color.red))
+
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        cancelBtn.setOnClickListener { dialog.dismiss() }
+        okBtn.setOnClickListener {
+            dialog.dismiss()
+            onConfirm()
+        }
+        dialog.show()
+    }
+
+    private fun showRetroPicker(title: String, items: List<String>, onPick: (Int) -> Unit) {
+        val view = layoutInflater.inflate(R.layout.dialog_retro_confirm, null)
+        view.findViewById<TextView>(R.id.retroDlgTitle).text = title
+        view.findViewById<TextView>(R.id.retroDlgMessage).visibility = View.GONE
+        view.findViewById<View>(R.id.retroDlgOk).visibility = View.GONE
+        val listBox = view.findViewById<LinearLayout>(R.id.retroDlgList)
+        listBox.visibility = View.VISIBLE
+
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val dp = resources.displayMetrics.density
+        items.forEachIndexed { idx, label ->
+            val btn = Button(this, null, 0, R.style.RetroButton).apply {
+                text = label
+                textSize = 12f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8 * dp).roundToInt() }
+                setOnClickListener {
+                    dialog.dismiss()
+                    onPick(idx)
+                }
+            }
+            listBox.addView(btn)
+        }
+        view.findViewById<Button>(R.id.retroDlgCancel).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
     private fun showAddDeckDialog() {
         if (!MixerState.connected) {
             toast("CONNECT TO YOUR PC FIRST")
             return
         }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (20 * resources.displayMetrics.density).roundToInt()
-            setPadding(pad, pad / 2, pad, 0)
-        }
-        val labelInput = EditText(this).apply { hint = "Button Name (e.g. MUTE OBS)" }
-        val types = arrayOf("hotkey", "app", "url")
-        val typeSpinner = android.widget.Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Keyboard Shortcut (e.g. CTRL+SHIFT+M)", "Launch App (e.g. obs64.exe)", "Open URL (e.g. https://twitch.tv)"))
-        }
-        val valueInput = EditText(this).apply { hint = "CTRL+SHIFT+M or app.exe or https://..." }
-        val colors = arrayOf("green", "cyan", "amber", "purple", "red")
-        val colorSpinner = android.widget.Spinner(this).apply {
-            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Green", "Cyan", "Amber", "Purple", "Red"))
-        }
-        box.addView(labelInput)
-        box.addView(typeSpinner)
-        box.addView(valueInput)
-        box.addView(colorSpinner)
 
-        AlertDialog.Builder(this)
-            .setTitle("Add Stream Deck Button")
-            .setView(box)
-            .setPositiveButton("ADD") { _, _ ->
-                val lbl = labelInput.text.toString().trim()
-                val valStr = valueInput.text.toString().trim()
-                if (lbl.isNotEmpty() && valStr.isNotEmpty()) {
-                    mixerClient?.addDeck(lbl.uppercase(), types[typeSpinner.selectedItemPosition], valStr, colors[colorSpinner.selectedItemPosition])
-                } else {
-                    toast("ENTER NAME AND VALUE")
-                }
+        val windowsPresets = listOf(
+            DeckPreset("Screenshot (Win+Shift+S)", "SCREENSHOT", "hotkey", "WIN+SHIFT+S", "cyan", "Windows"),
+            DeckPreset("Show Desktop (Win+D)", "DESKTOP", "hotkey", "WIN+D", "green", "Windows"),
+            DeckPreset("Task Manager (Ctrl+Shift+Esc)", "TASK MGR", "hotkey", "CTRL+SHIFT+ESC", "amber", "Windows"),
+            DeckPreset("Alt + Tab Switch Window", "ALT + TAB", "hotkey", "ALT+TAB", "green", "Windows"),
+            DeckPreset("Close Window (Alt+F4)", "CLOSE APP", "hotkey", "ALT+F4", "red", "Windows"),
+            DeckPreset("File Explorer (Win+E)", "EXPLORER", "hotkey", "WIN+E", "cyan", "Windows"),
+            DeckPreset("Clipboard History (Win+V)", "CLIPBOARD", "hotkey", "WIN+V", "purple", "Windows"),
+            DeckPreset("Copy (Ctrl+C)", "COPY", "hotkey", "CTRL+C", "green", "Windows"),
+            DeckPreset("Paste (Ctrl+V)", "PASTE", "hotkey", "CTRL+V", "green", "Windows"),
+            DeckPreset("Undo (Ctrl+Z)", "UNDO", "hotkey", "CTRL+Z", "amber", "Windows")
+        )
+        val mediaPresets = listOf(
+            DeckPreset("Play / Pause Media", "PLAY/PAUSE", "hotkey", "PLAYPAUSE", "green", "Media"),
+            DeckPreset("Next Track", "NEXT TRACK", "hotkey", "NEXT", "cyan", "Media"),
+            DeckPreset("Previous Track", "PREV TRACK", "hotkey", "PREV", "cyan", "Media"),
+            DeckPreset("PC Volume Up", "VOL UP", "hotkey", "VOLUP", "amber", "Media"),
+            DeckPreset("PC Volume Down", "VOL DOWN", "hotkey", "VOLDOWN", "amber", "Media"),
+            DeckPreset("PC Volume Mute", "MUTE PC", "hotkey", "VOLMUTE", "red", "Media"),
+            DeckPreset("Open YouTube", "YOUTUBE", "url", "https://youtube.com", "red", "Media"),
+            DeckPreset("Open Spotify Web", "SPOTIFY", "url", "https://open.spotify.com", "green", "Media"),
+            DeckPreset("Open Twitch", "TWITCH", "url", "https://twitch.tv", "purple", "Media")
+        )
+        val gamingPresets = listOf(
+            DeckPreset("Discord Mute (Ctrl+Shift+M)", "DISC MUTE", "hotkey", "CTRL+SHIFT+M", "purple", "Gaming"),
+            DeckPreset("Discord Deafen (Ctrl+Shift+D)", "DISC DEAF", "hotkey", "CTRL+SHIFT+D", "purple", "Gaming"),
+            DeckPreset("Discord Go Live (Ctrl+Shift+S)", "GO LIVE", "hotkey", "CTRL+SHIFT+S", "purple", "Gaming"),
+            DeckPreset("OBS Record (F13)", "OBS REC", "hotkey", "F13", "red", "Gaming"),
+            DeckPreset("OBS Stream (F14)", "OBS LIVE", "hotkey", "F14", "red", "Gaming"),
+            DeckPreset("ShadowPlay Save Clip (Alt+F10)", "SAVE CLIP", "hotkey", "ALT+F10", "green", "Gaming"),
+            DeckPreset("Xbox Game Bar (Win+G)", "GAME BAR", "hotkey", "WIN+G", "cyan", "Gaming")
+        )
+
+        val pcApps = MixerState.pcApps
+        val appPresets = if (pcApps.isNotEmpty()) {
+            pcApps.map { DeckPreset(it.name, it.name.take(18).uppercase(), "app", it.path, "cyan", "Apps") }
+        } else {
+            listOf(
+                DeckPreset("Notepad", "NOTEPAD", "app", "notepad.exe", "cyan", "Apps"),
+                DeckPreset("Calculator", "CALC", "app", "calc.exe", "cyan", "Apps"),
+                DeckPreset("File Explorer", "EXPLORER", "app", "explorer.exe", "cyan", "Apps")
+            )
+        }
+
+        val view = layoutInflater.inflate(R.layout.dialog_add_deck, null)
+        val catSpinner = view.findViewById<android.widget.Spinner>(R.id.addDeckCatSpinner)
+        val presetLabel = view.findViewById<TextView>(R.id.addDeckPresetLabel)
+        val presetWrap = view.findViewById<View>(R.id.addDeckPresetWrap)
+        val presetSpinner = view.findViewById<android.widget.Spinner>(R.id.addDeckPresetSpinner)
+        val customTypeLabel = view.findViewById<TextView>(R.id.addDeckCustomTypeLabel)
+        val customTypeWrap = view.findViewById<View>(R.id.addDeckCustomTypeWrap)
+        val customTypeSpinner = view.findViewById<android.widget.Spinner>(R.id.addDeckCustomTypeSpinner)
+        val labelInput = view.findViewById<EditText>(R.id.addDeckNameInput)
+        val valueLabel = view.findViewById<TextView>(R.id.addDeckValueLabel)
+        val valueInput = view.findViewById<EditText>(R.id.addDeckValueInput)
+        val colorSpinner = view.findViewById<android.widget.Spinner>(R.id.addDeckColorSpinner)
+        val cancelBtn = view.findViewById<Button>(R.id.addDeckCancelBtn)
+        val confirmBtn = view.findViewById<Button>(R.id.addDeckConfirmBtn)
+
+        val modeNames = listOf(
+            "PC APPS (${appPresets.size} INSTALLED)",
+            "WINDOWS SHORTCUTS",
+            "MEDIA & WEB",
+            "GAMING & STREAMING",
+            "CUSTOM (TYPE MANUALLY)"
+        )
+        catSpinner.adapter = retroSpinnerAdapter(modeNames)
+
+        customTypeSpinner.adapter = retroSpinnerAdapter(
+            listOf("KEYBOARD SHORTCUT", "LAUNCH APP (.EXE)", "OPEN URL (HTTPS://)")
+        )
+
+        val colorNames = listOf("GREEN", "CYAN", "AMBER", "PURPLE", "RED")
+        val colorKeys = arrayOf("green", "cyan", "amber", "purple", "red")
+        colorSpinner.adapter = retroSpinnerAdapter(colorNames)
+
+        var activePresets: List<DeckPreset> = appPresets
+        var chosenType = "app"
+        var chosenCategory = "Apps"
+
+        fun applyPreset(p: DeckPreset) {
+            labelInput.setText(p.label)
+            valueInput.setText(p.value)
+            chosenType = p.type
+            chosenCategory = p.category
+            val ci = colorKeys.indexOf(p.color)
+            if (ci >= 0) colorSpinner.setSelection(ci)
+        }
+
+        fun loadCategory(catIndex: Int) {
+            val isCustom = catIndex == 4
+            presetLabel.visibility = if (isCustom) View.GONE else View.VISIBLE
+            presetWrap.visibility = if (isCustom) View.GONE else View.VISIBLE
+            customTypeLabel.visibility = if (isCustom) View.VISIBLE else View.GONE
+            customTypeWrap.visibility = if (isCustom) View.VISIBLE else View.GONE
+            valueLabel.visibility = if (isCustom) View.VISIBLE else View.GONE
+            valueInput.visibility = if (isCustom) View.VISIBLE else View.GONE
+
+            if (isCustom) {
+                chosenCategory = "Custom"
+                labelInput.setText("")
+                valueInput.setText("")
+                return
             }
-            .setNegativeButton("CANCEL", null)
-            .show()
+
+            activePresets = when (catIndex) {
+                0 -> appPresets
+                1 -> windowsPresets
+                2 -> mediaPresets
+                else -> gamingPresets
+            }
+            presetSpinner.adapter = retroSpinnerAdapter(activePresets.map { it.display.uppercase() })
+            if (activePresets.isNotEmpty()) applyPreset(activePresets[0])
+        }
+
+        catSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                loadCategory(pos)
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        presetSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (pos in activePresets.indices) applyPreset(activePresets[pos])
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        loadCategory(0)
+
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        cancelBtn.setOnClickListener { dialog.dismiss() }
+        confirmBtn.setOnClickListener {
+            val lbl = labelInput.text.toString().trim()
+            val valStr = valueInput.text.toString().trim()
+            val finalType = if (catSpinner.selectedItemPosition == 4) {
+                arrayOf("hotkey", "app", "url")[customTypeSpinner.selectedItemPosition]
+            } else chosenType
+            if (lbl.isNotEmpty() && valStr.isNotEmpty()) {
+                mixerClient?.addDeck(lbl.uppercase(), finalType, valStr, colorKeys[colorSpinner.selectedItemPosition], chosenCategory)
+                toast("ADDED: ${lbl.uppercase()}")
+                dialog.dismiss()
+            } else {
+                toast("ENTER NAME AND VALUE")
+            }
+        }
+        dialog.show()
     }
 
     private fun renderDeck() {
@@ -847,13 +1101,32 @@ class MainActivity : Activity() {
         deckStatus.setTextColor(getColor(if (connected) R.color.green else R.color.amber))
         deckAddBtn.isEnabled = connected
 
-        val buttons = if (connected) MixerState.deckButtons else emptyList()
-        val key = buttons.joinToString("|") { "${it.id}:${it.label}:${it.value}:${it.color}" }
+        val allButtons = if (connected) MixerState.deckButtons else emptyList()
+        val buttons = if (selectedDeckCategory.equals("All", ignoreCase = true)) {
+            allButtons
+        } else {
+            allButtons.filter { it.category.equals(selectedDeckCategory, ignoreCase = true) }
+        }
+
+        val key = "$selectedDeckCategory||" + buttons.joinToString("|") {
+            "${it.id}:${it.label}:${it.value}:${it.color}:${it.category}:${it.icon != null}"
+        }
         if (key == lastDeckKey) return
         lastDeckKey = key
 
         deckGrid.removeAllViews()
         val dp = resources.displayMetrics.density
+        if (buttons.isEmpty()) {
+            val emptyTv = TextView(this).apply {
+                text = if (connected) "NO BUTTONS IN ${selectedDeckCategory.uppercase()} YET. TAP [ + ADD ] ABOVE." else "CONNECT TO YOUR PC TO USE STREAM DECK."
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 12f
+                setTextColor(getColor(R.color.muted))
+            }
+            deckGrid.addView(emptyTv)
+            return
+        }
+
         var i = 0
         while (i < buttons.size) {
             val row = LinearLayout(this).apply {
@@ -866,27 +1139,46 @@ class MainActivity : Activity() {
                 val idx = i + col
                 if (idx < buttons.size) {
                     val b = buttons[idx]
-                    val tile = Button(this, null, 0, R.style.RetroButton).apply {
-                        text = "${b.label}\n${b.value.take(18)}"
-                        textSize = 12f
-                        setTextColor(deckColor(b.color))
-                        minHeight = (68 * dp).roundToInt()
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                            if (col == 0) rightMargin = (8 * dp).roundToInt()
+                    val tile = layoutInflater.inflate(R.layout.item_deck_tile, row, false)
+                    val lp = tile.layoutParams as LinearLayout.LayoutParams
+                    if (col == 0) lp.rightMargin = (8 * dp).roundToInt()
+                    tile.layoutParams = lp
+
+                    val accent = deckColor(b.color)
+                    val iconIv = tile.findViewById<ImageView>(R.id.deckTileIcon)
+                    val glyphTv = tile.findViewById<TextView>(R.id.deckTileGlyph)
+                    val labelTv = tile.findViewById<TextView>(R.id.deckTileLabel)
+                    val subTv = tile.findViewById<TextView>(R.id.deckTileSub)
+
+                    labelTv.text = b.label
+                    labelTv.setTextColor(accent)
+                    subTv.text = if (b.type == "app") "[ APP ]" else b.value.take(18)
+
+                    if (b.icon != null) {
+                        iconIv.setImageBitmap(b.icon)
+                        iconIv.visibility = View.VISIBLE
+                        glyphTv.visibility = View.GONE
+                    } else {
+                        iconIv.visibility = View.GONE
+                        glyphTv.visibility = View.VISIBLE
+                        glyphTv.text = deckGlyphFor(b)
+                        glyphTv.setTextColor(accent)
+                    }
+
+                    tile.setOnClickListener {
+                        mixerClient?.runDeck(b.id)
+                        toast("RAN: ${b.label}")
+                    }
+                    tile.setOnLongClickListener {
+                        showRetroConfirm(
+                            title = "[ DELETE ${b.label}? ]",
+                            message = "REMOVE THIS STREAM DECK SHORTCUT FROM YOUR PC?",
+                            confirmText = "[ DELETE ]",
+                            destructive = true
+                        ) {
+                            mixerClient?.deleteDeck(b.id)
                         }
-                        setOnClickListener {
-                            mixerClient?.runDeck(b.id)
-                            toast("RAN: ${b.label}")
-                        }
-                        setOnLongClickListener {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Delete ${b.label}?")
-                                .setMessage("Remove this Stream Deck shortcut?")
-                                .setPositiveButton("DELETE") { _, _ -> mixerClient?.deleteDeck(b.id) }
-                                .setNegativeButton("CANCEL", null)
-                                .show()
-                            true
-                        }
+                        true
                     }
                     row.addView(tile)
                 } else {
@@ -898,6 +1190,34 @@ class MainActivity : Activity() {
             }
             deckGrid.addView(row)
             i += 2
+        }
+    }
+
+    private fun deckGlyphFor(b: DeckButtonInfo): String {
+        val v = "${b.label} ${b.value}".lowercase()
+        return when {
+            v.contains("youtube") -> "▶"
+            v.contains("spotify") -> "♫"
+            v.contains("twitch") -> "TV"
+            v.contains("discord") || v.contains("disc ") -> "D"
+            v.contains("obs") || v.contains("rec") -> "●"
+            v.contains("screenshot") || v.contains("win+shift+s") -> "✂"
+            v.contains("desktop") || v.contains("win+d") -> "▭"
+            v.contains("task") || v.contains("esc") -> "⚙"
+            v.contains("explorer") || v.contains("win+e") -> "▤"
+            v.contains("alt+tab") || v.contains("tab") -> "⇄"
+            v.contains("close") || v.contains("f4") -> "✕"
+            v.contains("play") -> "⏯"
+            v.contains("next") -> "⏭"
+            v.contains("prev") -> "⏮"
+            v.contains("volup") || v.contains("vol up") -> "🔊"
+            v.contains("voldown") || v.contains("vol down") -> "🔉"
+            v.contains("mute") -> "🔇"
+            v.contains("clip") || v.contains("copy") || v.contains("paste") -> "⧉"
+            v.contains("game") -> "◈"
+            b.type == "url" -> "🌐"
+            b.type == "app" -> "▣"
+            else -> "⌨"
         }
     }
 
@@ -1004,7 +1324,13 @@ class MainActivity : Activity() {
         visualizersCheck.isChecked = store.visualizers
         lowPowerCheck.isChecked = store.lowPowerMode
         scanlinesCheck.isChecked = store.scanlines
+        showMixerTabCheck.isChecked = store.showTabMixer
+        showMediaTabCheck.isChecked = store.showTabMedia
+        showDeckTabCheck.isChecked = store.showTabDeck
+        showDiscordTabCheck.isChecked = store.showTabDiscord
+        showPowerTabCheck.isChecked = store.showTabPower
         applyVisualPreferences()
+        applyTabVisibility()
 
         visualizersCheck.setOnCheckedChangeListener { _, on ->
             store.visualizers = on
@@ -1020,6 +1346,31 @@ class MainActivity : Activity() {
             store.scanlines = on
             applyVisualPreferences()
         }
+
+        showMixerTabCheck.setOnCheckedChangeListener { _, on -> store.showTabMixer = on; applyTabVisibility() }
+        showMediaTabCheck.setOnCheckedChangeListener { _, on -> store.showTabMedia = on; applyTabVisibility() }
+        showDeckTabCheck.setOnCheckedChangeListener { _, on -> store.showTabDeck = on; applyTabVisibility() }
+        showDiscordTabCheck.setOnCheckedChangeListener { _, on -> store.showTabDiscord = on; applyTabVisibility() }
+        showPowerTabCheck.setOnCheckedChangeListener { _, on -> store.showTabPower = on; applyTabVisibility() }
+    }
+
+    private fun applyTabVisibility() {
+        tabMixer.visibility = if (store.showTabMixer) View.VISIBLE else View.GONE
+        tabRemote.visibility = if (store.showTabMedia) View.VISIBLE else View.GONE
+        tabDeck.visibility = if (store.showTabDeck) View.VISIBLE else View.GONE
+        tabDiscord.visibility = if (store.showTabDiscord) View.VISIBLE else View.GONE
+        tabPower.visibility = if (store.showTabPower) View.VISIBLE else View.GONE
+
+        // If the currently open tab was just hidden, stay cleanly on Settings or Audio.
+        val currentHidden = when (tab) {
+            TAB_MIXER -> !store.showTabMixer
+            TAB_REMOTE -> !store.showTabMedia
+            TAB_DECK -> !store.showTabDeck
+            TAB_DISCORD -> !store.showTabDiscord
+            TAB_POWER -> !store.showTabPower
+            else -> false
+        }
+        if (currentHidden) selectTab(TAB_AUDIO)
     }
 
     private fun applyVisualPreferences() {
@@ -1108,12 +1459,12 @@ class MainActivity : Activity() {
                     remembered != null -> useFound(remembered)
                     else -> {
                         hintText.text = "${pcs.size} PCS FOUND. PICK ONE."
-                        AlertDialog.Builder(this)
-                            .setTitle("Choose a PC")
-                            .setItems(pcs.map { "${it.name}  (${it.address})" }.toTypedArray()) { _, which ->
-                                useFound(pcs[which])
-                            }
-                            .show()
+                        showRetroPicker(
+                            title = "[ CHOOSE A PC ]",
+                            items = pcs.map { "${it.name.uppercase()}  (${it.address})" }
+                        ) { which ->
+                            useFound(pcs[which])
+                        }
                     }
                 }
             }
