@@ -25,8 +25,30 @@ public sealed class AppSettings
     /// <summary>Allow paired phones to lock, sleep, or shut down this PC remotely.</summary>
     public bool AllowRemotePower { get; set; } = true;
 
+    /// <summary>Custom Stream Deck shortcut buttons synced to the phone's DECK tab.</summary>
+    public List<DeckButton>? DeckButtons { get; set; }
+
+    /// <summary>Discord RPC credentials (optional — needed for live voice channel member list).</summary>
+    public string DiscordClientId { get; set; } = "";
+    public string DiscordClientSecret { get; set; } = "";
+    public string DiscordAccessToken { get; set; } = "";
+
+    /// <summary>Discord fallback/stream global hotkeys.</summary>
+    public string DiscordMuteHotkey { get; set; } = "CTRL+SHIFT+M";
+    public string DiscordDeafenHotkey { get; set; } = "CTRL+SHIFT+D";
+    public string DiscordStreamHotkey { get; set; } = "CTRL+SHIFT+S";
+
     /// <summary>Phones that were paired with a code. Only these can connect.</summary>
     public List<TrustedDevice> TrustedDevices { get; set; } = new();
+
+    public List<DeckButton> GetOrCreateDeckButtons()
+    {
+        if (DeckButtons == null || DeckButtons.Count == 0)
+        {
+            DeckButtons = StreamDeckService.CreateDefaults();
+        }
+        return DeckButtons;
+    }
 
     private static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AudioHub");

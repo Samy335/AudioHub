@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The DISCORD tab: Mute, Deafen, Go Live Stream, and live Voice Channel member roster. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageDiscord"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:scrollbars="none"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="16dp">
+
+        <TextView
+            android:id="@+id/discordStatus"
+            style="@style/RetroLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:text="> IDLE" />
+
+        <!-- [1] Discord Voice & Stream Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/retro_panel"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="16dp"
+            android:paddingRight="21dp"
+            android:paddingBottom="21dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/RetroHeading"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="[1] DISCORD VOICE" />
+
+                <TextView
+                    android:id="@+id/discordModeBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@color/black"
+                    android:fontFamily="monospace"
+                    android:paddingLeft="8dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="8dp"
+                    android:paddingBottom="3dp"
+                    android:text="[ HOTKEY ]"
+                    android:textColor="@color/amber"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/discordMuteBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="[ MUTE ]" />
+
+                <Button
+                    android:id="@+id/discordDeafenBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="[ DEAFEN ]" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/discordStreamBtn"
+                style="@style/RetroButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="[ OPEN / TOGGLE STREAM ]"
+                android:textColor="#FF9146FF" />
+
+            <TextView
+                android:id="@+id/discordRpcState"
+                style="@style/RetroDim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="HOTKEY MODE ACTIVE (MUTE/DEAFEN/STREAM WORK IMMEDIATELY)." />
+
+            <Button
+                android:id="@+id/discordReconnectBtn"
+                style="@style/RetroButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minWidth="0dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="[ RECONNECT DISCORD RPC ]"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- [2] Live Voice Channel Roster -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/retro_panel"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="16dp"
+            android:paddingRight="21dp"
+            android:paddingBottom="21dp">
+
+            <TextView
+                android:id="@+id/discordChannelTitle"
+                style="@style/RetroHeading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="[2] VOICE CHANNEL" />
+
+            <TextView
+                android:id="@+id/discordLastEvent"
+                style="@style/RetroLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@color/black"
+                android:padding="8dp"
+                android:text="> WAITING FOR VOICE ACTIVITY..."
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/discordMembersEmpty"
+                style="@style/RetroDim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="JOIN A VOICE CHANNEL IN DISCORD (AND CONNECT DISCORD RPC IN PC SETTINGS) TO SEE WHO IS IN YOUR CHANNEL." />
+
+            <LinearLayout
+                android:id="@+id/discordMembersList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

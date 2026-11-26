@@ -25,7 +25,35 @@ data class MediaInfo(
     val art: Bitmap? = null
 )
 
-/** The latest mixer + media information received from the PC. Written by [MixerClient], read by the screen. */
+/** One custom Stream Deck shortcut button synced from the PC. */
+data class DeckButtonInfo(
+    val id: String,
+    val label: String,
+    val type: String,
+    val value: String,
+    val color: String
+)
+
+/** One member currently in the user's Discord voice channel. */
+data class DiscordMemberInfo(
+    val id: String,
+    val name: String,
+    val mute: Boolean,
+    val deaf: Boolean
+)
+
+/** Live Discord state from Windows DiscordRpcService. */
+data class DiscordInfo(
+    val rpcConnected: Boolean = false,
+    val status: String = "HOTKEY MODE",
+    val muted: Boolean = false,
+    val deafened: Boolean = false,
+    val channel: String = "",
+    val lastEvent: String = "",
+    val members: List<DiscordMemberInfo> = emptyList()
+)
+
+/** The latest mixer + media + deck + discord information received from the PC. */
 object MixerState {
     @Volatile var connected = false
     @Volatile var status = "IDLE"
@@ -34,4 +62,6 @@ object MixerState {
     @Volatile var master = MixerApp("master", "MAIN VOLUME", 0f, false, 0f, true)
     @Volatile var apps: List<MixerApp> = emptyList()
     @Volatile var mediaSessions: List<MediaInfo> = emptyList()
+    @Volatile var deckButtons: List<DeckButtonInfo> = emptyList()
+    @Volatile var discord = DiscordInfo()
 }

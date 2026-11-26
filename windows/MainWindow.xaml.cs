@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly BluetoothReceiver _bt = new();
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly DeviceAuth _auth;
+    private readonly DiscordRpcService _discord;
     private readonly WifiAudioReceiver _wifi;
     private readonly ObservableCollection<BluetoothDeviceItem> _devices = new();
     private readonly ObservableCollection<OutputDeviceInfo> _outputs = new();
@@ -31,7 +32,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         _auth = new DeviceAuth(_settings);
-        _wifi = new WifiAudioReceiver(_auth);
+        _discord = new DiscordRpcService(_settings);
+        _wifi = new WifiAudioReceiver(_auth, _settings, _discord);
 
         InitializeComponent();
 
@@ -58,6 +60,16 @@ public partial class MainWindow : Window
         StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
         AllowRemotePowerCheck.IsChecked = _settings.AllowRemotePower;
         _wifi.AllowRemotePower = _settings.AllowRemotePower;
+        DiscordClientIdBox.Text = _settings.DiscordClientId;
+        DiscordClientSecretBox.Text = _settings.DiscordClientSecret;
+        DiscordStreamKeyBox.Text = _settings.DiscordStreamHotkey;
+        _discord.StateChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            var snap = _discord.GetSnapshot();
+            DiscordRpcStatusText.Text = snap.Status;
+            DiscordRpcStatusText.Foreground = snap.RpcConnected ? GreenBrush : (Brush)Application.Current.FindResource("AmberBrush");
+        });
+        _discord.StartIfConfigured();
         _ = RefreshFirewallStatusAsync();
 
         _wifi.StatusChanged += text => Dispatcher.BeginInvoke(() => WifiStatus.Text = text);
@@ -211,6 +223,7 @@ public partial class MainWindow : Window
         _tray?.Dispose(); // removes the icon from the tray so no ghost icon is left behind
         _tray = null;
         _wifi.Dispose();
+        _discord.Dispose();
         _bt.Dispose();
     }
 
@@ -275,6 +288,24 @@ public partial class MainWindow : Window
         {
             StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
             SettingsMessage.Text = "COULD NOT CHANGE THE WINDOWS STARTUP SETTING: " + ex.Message;
+        }
+    }
+
+    private async void DiscordSaveConnect_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.DiscordClientId = DiscordClientIdBox.Text.Trim();
+        _settings.DiscordClientSecret = DiscordClientSecretBox.Text.Trim();
+        var streamKey = DiscordStreamKeyBox.Text.Trim().ToUpperInvariant();
+        if (!string.IsNullOrEmpty(streamKey)) _settings.DiscordStreamHotkey = streamKey;
+        _settings.Save();
+
+        if (!string.IsNullOrEmpty(_settings.DiscordClientId) && !string.IsNullOrEmpty(_settings.DiscordClientSecret))
+        {
+            await _discord.ConnectRpcAsync();
+        }
+        else
+        {
+            DiscordRpcStatusText.Text = "SAVED HOTKEY (ENTER CLIENT ID + SECRET FOR VOICE ROSTER)";
         }
     }
 

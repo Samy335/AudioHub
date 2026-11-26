@@ -323,6 +323,35 @@
                                 </StackPanel>
                             </Border>
 
+                            <TextBlock Text="DISCORD INTEGRATION (VOICE ROSTER &amp; STREAM KEY)" Style="{StaticResource Label}" Margin="0,6,0,8"/>
+                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
+                                    BorderThickness="2" Padding="12,10" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="DiscordRpcStatusText" Style="{StaticResource Label}" TextWrapping="Wrap"
+                                               Text="HOTKEY MODE (MUTE/DEAFEN/STREAM WORK IMMEDIATELY)"/>
+                                    <TextBlock Style="{StaticResource Dim}" Margin="0,4,0,8"
+                                               Text="OPTIONAL: FOR LIVE VOICE CHANNEL MEMBERS &amp; JOIN ALERTS, CREATE A FREE APP AT DISCORD.COM/DEVELOPERS/APPLICATIONS (REDIRECT URI: HTTP://127.0.0.1) AND PASTE ITS CLIENT ID + SECRET BELOW."/>
+
+                                    <TextBlock Text="DISCORD CLIENT ID" Style="{StaticResource Dim}" Margin="0,4,0,2"/>
+                                    <TextBox x:Name="DiscordClientIdBox" Background="#070B10" Foreground="{StaticResource GreenBrush}"
+                                             BorderBrush="{StaticResource GreenDimBrush}" BorderThickness="1" Padding="6,4" FontFamily="Consolas"/>
+
+                                    <TextBlock Text="DISCORD CLIENT SECRET" Style="{StaticResource Dim}" Margin="0,8,0,2"/>
+                                    <TextBox x:Name="DiscordClientSecretBox" Background="#070B10" Foreground="{StaticResource GreenBrush}"
+                                             BorderBrush="{StaticResource GreenDimBrush}" BorderThickness="1" Padding="6,4" FontFamily="Consolas"/>
+
+                                    <TextBlock Text="GO LIVE / STREAM HOTKEY (BIND SAME KEY IN DISCORD KEYBINDS)" Style="{StaticResource Dim}" Margin="0,8,0,2"/>
+                                    <TextBox x:Name="DiscordStreamKeyBox" Background="#070B10" Foreground="{StaticResource GreenBrush}"
+                                             BorderBrush="{StaticResource GreenDimBrush}" BorderThickness="1" Padding="6,4" FontFamily="Consolas"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button x:Name="DiscordSaveConnectBtn" Content="[ SAVE &amp; CONNECT DISCORD ]"
+                                                Style="{StaticResource RetroButton}" Margin="0,0,10,0"
+                                                Click="DiscordSaveConnect_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
                             <TextBlock x:Name="SettingsMessage" Foreground="{StaticResource RedBrush}"
                                        TextWrapping="Wrap" Margin="0,0,0,8"/>
 

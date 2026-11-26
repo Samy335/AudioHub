@@ -52,6 +52,8 @@ public sealed class WifiAudioReceiver : IDisposable
     private const string WaitingMic = "Waiting for phone microphone…";
 
     private readonly DeviceAuth _auth;
+    private readonly AppSettings _settings;
+    private readonly DiscordRpcService _discord;
     private readonly Dictionary<string, List<string>> _peers = new();
     private readonly object _volumeLock = new();
     private readonly List<VolumeSampleProvider> _volumeProviders = new();
@@ -64,9 +66,11 @@ public sealed class WifiAudioReceiver : IDisposable
     private CancellationTokenSource? _cts;
     private float _volume = 0.8f;
 
-    public WifiAudioReceiver(DeviceAuth auth)
+    public WifiAudioReceiver(DeviceAuth auth, AppSettings settings, DiscordRpcService discord)
     {
         _auth = auth;
+        _settings = settings;
+        _discord = discord;
         _auth.DeviceForgotten += OnDeviceForgotten;
     }
 
@@ -140,10 +144,10 @@ public sealed class WifiAudioReceiver : IDisposable
         try { _discovery = new DiscoveryResponder(Port); }
         catch (SocketException) { _discovery = null; }
 
-        // Optional: lets the phone app control this PC's volume mixer, media, power, and pair.
+        // Optional: lets the phone app control this PC's volume mixer, media, deck, discord, power, and pair.
         try
         {
-            _control = new ControlServer(_auth, () => AllowRemotePower);
+            _control = new ControlServer(_auth, _settings, _discord, () => AllowRemotePower);
             _control.ClientChanged += (label, on) => Track("mixer", label, on);
         }
         catch (SocketException) { _control = null; }

@@ -41,6 +41,8 @@ class MainActivity : Activity() {
         const val TAB_REMOTE = 2
         const val TAB_POWER = 3
         const val TAB_SETTINGS = 4
+        const val TAB_DECK = 5
+        const val TAB_DISCORD = 6
     }
 
     /** The views of one slider row in the mixer tab, and what the user is doing with it. */
@@ -96,11 +98,15 @@ class MainActivity : Activity() {
     private lateinit var tabAudio: Button
     private lateinit var tabMixer: Button
     private lateinit var tabRemote: Button
+    private lateinit var tabDeck: Button
+    private lateinit var tabDiscord: Button
     private lateinit var tabPower: Button
     private lateinit var tabSettings: Button
     private lateinit var pageAudio: View
     private lateinit var pageMixer: View
     private lateinit var pageRemote: View
+    private lateinit var pageDeck: View
+    private lateinit var pageDiscord: View
     private lateinit var pagePower: View
     private lateinit var pageSettings: View
     private lateinit var scanlinesView: View
@@ -131,6 +137,26 @@ class MainActivity : Activity() {
     private lateinit var powerSleepBtn: Button
     private lateinit var powerRestartBtn: Button
     private lateinit var powerShutdownBtn: Button
+
+    // Deck tab (Stream Deck custom shortcuts)
+    private lateinit var deckStatus: TextView
+    private lateinit var deckAddBtn: Button
+    private lateinit var deckGrid: LinearLayout
+    private var lastDeckKey = ""
+
+    // Discord tab (Mute/Deafen/Stream + Voice Channel roster)
+    private lateinit var discordStatus: TextView
+    private lateinit var discordModeBadge: TextView
+    private lateinit var discordMuteBtn: Button
+    private lateinit var discordDeafenBtn: Button
+    private lateinit var discordStreamBtn: Button
+    private lateinit var discordRpcState: TextView
+    private lateinit var discordReconnectBtn: Button
+    private lateinit var discordChannelTitle: TextView
+    private lateinit var discordLastEvent: TextView
+    private lateinit var discordMembersEmpty: TextView
+    private lateinit var discordMembersList: LinearLayout
+    private var lastDiscordMembersKey = ""
 
     // Settings tab
     private lateinit var visualizersCheck: android.widget.CheckBox
@@ -179,11 +205,15 @@ class MainActivity : Activity() {
         tabAudio = findViewById(R.id.tabAudio)
         tabMixer = findViewById(R.id.tabMixer)
         tabRemote = findViewById(R.id.tabRemote)
+        tabDeck = findViewById(R.id.tabDeck)
+        tabDiscord = findViewById(R.id.tabDiscord)
         tabPower = findViewById(R.id.tabPower)
         tabSettings = findViewById(R.id.tabSettings)
         pageAudio = findViewById(R.id.pageAudio)
         pageMixer = findViewById(R.id.pageMixer)
         pageRemote = findViewById(R.id.pageRemote)
+        pageDeck = findViewById(R.id.pageDeck)
+        pageDiscord = findViewById(R.id.pageDiscord)
         pagePower = findViewById(R.id.pagePower)
         pageSettings = findViewById(R.id.pageSettings)
         scanlinesView = findViewById(R.id.scanlinesView)
@@ -216,11 +246,26 @@ class MainActivity : Activity() {
         powerSleepBtn = findViewById(R.id.powerSleepBtn)
         powerRestartBtn = findViewById(R.id.powerRestartBtn)
         powerShutdownBtn = findViewById(R.id.powerShutdownBtn)
+        deckStatus = findViewById(R.id.deckStatus)
+        deckAddBtn = findViewById(R.id.deckAddBtn)
+        deckGrid = findViewById(R.id.deckGrid)
+        discordStatus = findViewById(R.id.discordStatus)
+        discordModeBadge = findViewById(R.id.discordModeBadge)
+        discordMuteBtn = findViewById(R.id.discordMuteBtn)
+        discordDeafenBtn = findViewById(R.id.discordDeafenBtn)
+        discordStreamBtn = findViewById(R.id.discordStreamBtn)
+        discordRpcState = findViewById(R.id.discordRpcState)
+        discordReconnectBtn = findViewById(R.id.discordReconnectBtn)
+        discordChannelTitle = findViewById(R.id.discordChannelTitle)
+        discordLastEvent = findViewById(R.id.discordLastEvent)
+        discordMembersEmpty = findViewById(R.id.discordMembersEmpty)
+        discordMembersList = findViewById(R.id.discordMembersList)
         visualizersCheck = findViewById(R.id.visualizersCheck)
         lowPowerCheck = findViewById(R.id.lowPowerCheck)
         scanlinesCheck = findViewById(R.id.scanlinesCheck)
         settingsSummary = findViewById(R.id.settingsSummary)
         setupRemoteControls()
+        setupDeckAndDiscordControls()
         setupSettingsControls()
 
         hostInput.setText(store.host)
@@ -246,6 +291,8 @@ class MainActivity : Activity() {
         tabAudio.setOnClickListener { selectTab(TAB_AUDIO) }
         tabMixer.setOnClickListener { selectTab(TAB_MIXER) }
         tabRemote.setOnClickListener { selectTab(TAB_REMOTE) }
+        tabDeck.setOnClickListener { selectTab(TAB_DECK) }
+        tabDiscord.setOnClickListener { selectTab(TAB_DISCORD) }
         tabPower.setOnClickListener { selectTab(TAB_POWER) }
         tabSettings.setOnClickListener { selectTab(TAB_SETTINGS) }
         selectTab(tab)
@@ -288,11 +335,15 @@ class MainActivity : Activity() {
         pageAudio.visibility = if (selected == TAB_AUDIO) View.VISIBLE else View.GONE
         pageMixer.visibility = if (selected == TAB_MIXER) View.VISIBLE else View.GONE
         pageRemote.visibility = if (selected == TAB_REMOTE) View.VISIBLE else View.GONE
+        pageDeck.visibility = if (selected == TAB_DECK) View.VISIBLE else View.GONE
+        pageDiscord.visibility = if (selected == TAB_DISCORD) View.VISIBLE else View.GONE
         pagePower.visibility = if (selected == TAB_POWER) View.VISIBLE else View.GONE
         pageSettings.visibility = if (selected == TAB_SETTINGS) View.VISIBLE else View.GONE
         styleTab(tabAudio, selected == TAB_AUDIO)
         styleTab(tabMixer, selected == TAB_MIXER)
         styleTab(tabRemote, selected == TAB_REMOTE)
+        styleTab(tabDeck, selected == TAB_DECK)
+        styleTab(tabDiscord, selected == TAB_DISCORD)
         styleTab(tabPower, selected == TAB_POWER)
         styleTab(tabSettings, selected == TAB_SETTINGS)
         mixerClient?.setActiveTab(selected)
@@ -314,6 +365,8 @@ class MainActivity : Activity() {
         renderPairing()
         if (tab == TAB_MIXER) renderMixer()
         if (tab == TAB_REMOTE) renderRemote()
+        if (tab == TAB_DECK) renderDeck()
+        if (tab == TAB_DISCORD) renderDiscord()
         if (tab == TAB_POWER) renderPower()
     }
 
@@ -720,6 +773,230 @@ class MainActivity : Activity() {
             card.volMute.text = "[ -- ]"
             card.volMute.alpha = 0.4f
             if (showMeters) card.volMeter.setLevel(0f)
+        }
+    }
+
+    private fun setupDeckAndDiscordControls() {
+        deckAddBtn.setOnClickListener { showAddDeckDialog() }
+
+        discordMuteBtn.setOnClickListener {
+            if (!MixerState.connected) return@setOnClickListener
+            mixerClient?.sendDiscord("mute")
+        }
+        discordDeafenBtn.setOnClickListener {
+            if (!MixerState.connected) return@setOnClickListener
+            mixerClient?.sendDiscord("deafen")
+        }
+        discordStreamBtn.setOnClickListener {
+            if (!MixerState.connected) return@setOnClickListener
+            mixerClient?.sendDiscord("stream")
+            toast("TOGGLING DISCORD STREAM...")
+        }
+        discordReconnectBtn.setOnClickListener {
+            if (!MixerState.connected) return@setOnClickListener
+            mixerClient?.sendDiscord("reconnect")
+            toast("RECONNECTING DISCORD RPC...")
+        }
+    }
+
+    private fun showAddDeckDialog() {
+        if (!MixerState.connected) {
+            toast("CONNECT TO YOUR PC FIRST")
+            return
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).roundToInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val labelInput = EditText(this).apply { hint = "Button Name (e.g. MUTE OBS)" }
+        val types = arrayOf("hotkey", "app", "url")
+        val typeSpinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Keyboard Shortcut (e.g. CTRL+SHIFT+M)", "Launch App (e.g. obs64.exe)", "Open URL (e.g. https://twitch.tv)"))
+        }
+        val valueInput = EditText(this).apply { hint = "CTRL+SHIFT+M or app.exe or https://..." }
+        val colors = arrayOf("green", "cyan", "amber", "purple", "red")
+        val colorSpinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, arrayOf("Green", "Cyan", "Amber", "Purple", "Red"))
+        }
+        box.addView(labelInput)
+        box.addView(typeSpinner)
+        box.addView(valueInput)
+        box.addView(colorSpinner)
+
+        AlertDialog.Builder(this)
+            .setTitle("Add Stream Deck Button")
+            .setView(box)
+            .setPositiveButton("ADD") { _, _ ->
+                val lbl = labelInput.text.toString().trim()
+                val valStr = valueInput.text.toString().trim()
+                if (lbl.isNotEmpty() && valStr.isNotEmpty()) {
+                    mixerClient?.addDeck(lbl.uppercase(), types[typeSpinner.selectedItemPosition], valStr, colors[colorSpinner.selectedItemPosition])
+                } else {
+                    toast("ENTER NAME AND VALUE")
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun renderDeck() {
+        val connected = MixerState.connected
+        val device = MixerState.device
+        deckStatus.text = "> ${MixerState.status}" + if (connected && device.isNotEmpty()) " // ${device.uppercase()}" else ""
+        deckStatus.setTextColor(getColor(if (connected) R.color.green else R.color.amber))
+        deckAddBtn.isEnabled = connected
+
+        val buttons = if (connected) MixerState.deckButtons else emptyList()
+        val key = buttons.joinToString("|") { "${it.id}:${it.label}:${it.value}:${it.color}" }
+        if (key == lastDeckKey) return
+        lastDeckKey = key
+
+        deckGrid.removeAllViews()
+        val dp = resources.displayMetrics.density
+        var i = 0
+        while (i < buttons.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = (10 * dp).roundToInt()
+                }
+            }
+            for (col in 0..1) {
+                val idx = i + col
+                if (idx < buttons.size) {
+                    val b = buttons[idx]
+                    val tile = Button(this, null, 0, R.style.RetroButton).apply {
+                        text = "${b.label}\n${b.value.take(18)}"
+                        textSize = 12f
+                        setTextColor(deckColor(b.color))
+                        minHeight = (68 * dp).roundToInt()
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (col == 0) rightMargin = (8 * dp).roundToInt()
+                        }
+                        setOnClickListener {
+                            mixerClient?.runDeck(b.id)
+                            toast("RAN: ${b.label}")
+                        }
+                        setOnLongClickListener {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Delete ${b.label}?")
+                                .setMessage("Remove this Stream Deck shortcut?")
+                                .setPositiveButton("DELETE") { _, _ -> mixerClient?.deleteDeck(b.id) }
+                                .setNegativeButton("CANCEL", null)
+                                .show()
+                            true
+                        }
+                    }
+                    row.addView(tile)
+                } else {
+                    val spacer = View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                    }
+                    row.addView(spacer)
+                }
+            }
+            deckGrid.addView(row)
+            i += 2
+        }
+    }
+
+    private fun deckColor(color: String): Int = when (color.lowercase()) {
+        "cyan" -> Color.parseColor("#38BDF8")
+        "amber" -> getColor(R.color.amber)
+        "red" -> getColor(R.color.red)
+        "purple" -> Color.parseColor("#C084FC")
+        else -> getColor(R.color.green)
+    }
+
+    private fun renderDiscord() {
+        val connected = MixerState.connected
+        val device = MixerState.device
+        discordStatus.text = "> ${MixerState.status}" + if (connected && device.isNotEmpty()) " // ${device.uppercase()}" else ""
+        discordStatus.setTextColor(getColor(if (connected) R.color.green else R.color.amber))
+
+        discordMuteBtn.isEnabled = connected
+        discordDeafenBtn.isEnabled = connected
+        discordStreamBtn.isEnabled = connected
+        discordReconnectBtn.isEnabled = connected
+
+        val d = MixerState.discord
+        if (connected && d.rpcConnected) {
+            discordModeBadge.text = "[ RPC LIVE ]"
+            discordModeBadge.setTextColor(getColor(R.color.green))
+            discordMuteBtn.text = if (d.muted) "[ UNMUTE MIC ]" else "[ MUTE MIC ]"
+            discordMuteBtn.setTextColor(getColor(if (d.muted) R.color.red else R.color.green))
+            discordDeafenBtn.text = if (d.deafened) "[ UNDEAFEN ]" else "[ DEAFEN ]"
+            discordDeafenBtn.setTextColor(getColor(if (d.deafened) R.color.red else R.color.green))
+        } else {
+            discordModeBadge.text = "[ HOTKEY ]"
+            discordModeBadge.setTextColor(getColor(R.color.amber))
+            discordMuteBtn.text = "[ MUTE MIC ]"
+            discordMuteBtn.setTextColor(getColor(R.color.green))
+            discordDeafenBtn.text = "[ DEAFEN ]"
+            discordDeafenBtn.setTextColor(getColor(R.color.green))
+        }
+        discordRpcState.text = if (connected) d.status else "CONNECT TO YOUR PC TO CONTROL DISCORD."
+
+        discordChannelTitle.text = if (connected && d.channel.isNotEmpty()) {
+            "[2] VOICE: #${d.channel.uppercase()} (${d.members.size})"
+        } else {
+            "[2] VOICE CHANNEL"
+        }
+
+        if (connected && d.lastEvent.isNotEmpty()) {
+            discordLastEvent.visibility = View.VISIBLE
+            discordLastEvent.text = "> ${d.lastEvent.uppercase()}"
+        } else {
+            discordLastEvent.visibility = View.GONE
+        }
+
+        val members = if (connected) d.members else emptyList()
+        discordMembersEmpty.visibility = if (members.isEmpty()) View.VISIBLE else View.GONE
+
+        val membersKey = members.joinToString("|") { "${it.id}:${it.name}:${it.mute}:${it.deaf}" }
+        if (membersKey == lastDiscordMembersKey) return
+        lastDiscordMembersKey = membersKey
+
+        discordMembersList.removeAllViews()
+        val dp = resources.displayMetrics.density
+        for (m in members) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setBackgroundColor(getColor(R.color.black))
+                val padH = (10 * dp).roundToInt()
+                val padV = (8 * dp).roundToInt()
+                setPadding(padH, padV, padH, padV)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = (6 * dp).roundToInt()
+                }
+            }
+            val nameTv = TextView(this).apply {
+                text = m.name.uppercase()
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 13f
+                setTextColor(getColor(R.color.text))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val badgeText = when {
+                m.deaf -> "[ DEAF ]"
+                m.mute -> "[ MUTE ]"
+                else -> "[ LIVE ]"
+            }
+            val badgeColor = when {
+                m.deaf -> getColor(R.color.red)
+                m.mute -> getColor(R.color.amber)
+                else -> getColor(R.color.green)
+            }
+            val badgeTv = TextView(this).apply {
+                text = badgeText
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 11f
+                setTextColor(badgeColor)
+            }
+            row.addView(nameTv)
+            row.addView(badgeTv)
+            discordMembersList.addView(row)
         }
     }
 

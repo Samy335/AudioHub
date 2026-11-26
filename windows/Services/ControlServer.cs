@@ -27,6 +27,8 @@ public sealed class ControlServer : IDisposable
     private readonly MixerService _mixer = new();
     private readonly MediaControlService _media = new();
     private readonly DeviceAuth _auth;
+    private readonly AppSettings _settings;
+    private readonly DiscordRpcService _discord;
     private readonly Func<bool> _allowRemotePower;
     private readonly object _sessionsLock = new();
     private readonly List<(string DeviceId, CancellationTokenSource Cts)> _sessions = new();
@@ -34,9 +36,11 @@ public sealed class ControlServer : IDisposable
     /// <summary>A paired phone connected (true) or left (false). The text names the phone.</summary>
     public event Action<string, bool>? ClientChanged;
 
-    public ControlServer(DeviceAuth auth, Func<bool>? allowRemotePower = null)
+    public ControlServer(DeviceAuth auth, AppSettings settings, DiscordRpcService discord, Func<bool>? allowRemotePower = null)
     {
         _auth = auth;
+        _settings = settings;
+        _discord = discord;
         _allowRemotePower = allowRemotePower ?? (() => true);
         _auth.DeviceForgotten += OnDeviceForgotten;
         _listener = new TcpListener(IPAddress.Any, Port);
@@ -80,6 +84,8 @@ public sealed class ControlServer : IDisposable
         public volatile bool IncludeMeters = false;
         public volatile bool IncludeApps = false;
         public volatile bool IncludeMedia = false;
+        public volatile bool IncludeDeck = false;
+        public volatile bool IncludeDiscord = false;
         public volatile bool SendArt = true;
         public volatile int IntervalMs = 1500;
     }
@@ -174,9 +180,53 @@ public sealed class ControlServer : IDisposable
                     if (root.TryGetProperty("meters", out var mEl)) opts.IncludeMeters = mEl.GetBoolean();
                     if (root.TryGetProperty("apps", out var appsEl)) opts.IncludeApps = appsEl.GetBoolean();
                     if (root.TryGetProperty("media", out var medEl)) opts.IncludeMedia = medEl.GetBoolean();
+                    if (root.TryGetProperty("deck", out var deckEl)) opts.IncludeDeck = deckEl.GetBoolean();
+                    if (root.TryGetProperty("discord", out var discEl)) opts.IncludeDiscord = discEl.GetBoolean();
                     if (root.TryGetProperty("sendArt", out var aEl)) opts.SendArt = aEl.GetBoolean();
                     if (root.TryGetProperty("intervalMs", out var iEl)) opts.IntervalMs = Math.Clamp(iEl.GetInt32(), 200, 3000);
                     break;
+                case "deck_run":
+                {
+                    var id = root.GetProperty("id").GetString() ?? "";
+                    var btn = _settings.GetOrCreateDeckButtons().FirstOrDefault(b => b.Id == id);
+                    if (btn != null) _ = Task.Run(() => StreamDeckService.Execute(btn));
+                    break;
+                }
+                case "deck_add":
+                {
+                    var label = (root.GetProperty("label").GetString() ?? "").Trim();
+                    var type = (root.GetProperty("type").GetString() ?? "hotkey").Trim().ToLowerInvariant();
+                    var value = (root.GetProperty("value").GetString() ?? "").Trim();
+                    var color = root.TryGetProperty("color", out var cEl) ? (cEl.GetString() ?? "green") : "green";
+                    if (label.Length > 0 && value.Length > 0)
+                    {
+                        var list = _settings.GetOrCreateDeckButtons();
+                        list.Add(new DeckButton
+                        {
+                            Id = Guid.NewGuid().ToString("N")[..8],
+                            Label = label.Length > 24 ? label[..24] : label,
+                            Type = type is "hotkey" or "app" or "url" ? type : "hotkey",
+                            Value = value,
+                            Color = color
+                        });
+                        _settings.Save();
+                    }
+                    break;
+                }
+                case "deck_delete":
+                {
+                    var id = root.GetProperty("id").GetString() ?? "";
+                    var list = _settings.GetOrCreateDeckButtons();
+                    if (list.RemoveAll(b => b.Id == id) > 0) _settings.Save();
+                    break;
+                }
+                case "discord":
+                {
+                    var action = root.GetProperty("action").GetString() ?? "";
+                    if (action == "reconnect") _ = _discord.ConnectRpcAsync();
+                    else _ = Task.Run(() => _discord.ExecuteAction(action));
+                    break;
+                }
                 case "volume":
                     _mixer.SetVolume(root.GetProperty("id").GetString() ?? "", root.GetProperty("value").GetSingle());
                     break;
@@ -209,13 +259,48 @@ public sealed class ControlServer : IDisposable
     {
         try
         {
+            object? deckPayload = opts.IncludeDeck
+                ? _settings.GetOrCreateDeckButtons().Select(b => new
+                {
+                    id = b.Id,
+                    label = b.Label,
+                    type = b.Type,
+                    value = b.Value,
+                    color = b.Color
+                }).ToList()
+                : null;
+
+            object? discordPayload = null;
+            if (opts.IncludeDiscord)
+            {
+                var d = _discord.GetSnapshot();
+                discordPayload = new
+                {
+                    rpcConnected = d.RpcConnected,
+                    status = d.Status,
+                    muted = d.Muted,
+                    deafened = d.Deafened,
+                    channel = d.ChannelName,
+                    lastEvent = d.LastEvent,
+                    members = d.Members.Select(m => new
+                    {
+                        id = m.Id,
+                        name = m.Name,
+                        mute = m.Mute || m.SelfMute,
+                        deaf = m.Deaf || m.SelfDeaf
+                    }).ToList()
+                };
+            }
+
             // Skip heavy COM/SMTC polling completely when the phone is on a tab that doesn't display them.
             if (!opts.IncludeApps && !opts.IncludeMedia)
             {
                 return JsonSerializer.Serialize(new
                 {
                     type = "state",
-                    powerAllowed = _allowRemotePower()
+                    powerAllowed = _allowRemotePower(),
+                    deckButtons = deckPayload,
+                    discord = discordPayload
                 });
             }
 
@@ -262,6 +347,8 @@ public sealed class ControlServer : IDisposable
                 powerAllowed = _allowRemotePower(),
                 master = new { volume = Round(s.MasterVolume), mute = s.MasterMute, peak = Round(s.MasterPeak) },
                 mediaSessions,
+                deckButtons = deckPayload,
+                discord = discordPayload,
                 apps = s.Apps.Select(a => new
                 {
                     id = a.Id,

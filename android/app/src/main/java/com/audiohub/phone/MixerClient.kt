@@ -73,6 +73,29 @@ class MixerClient(
         send(JSONObject().put("cmd", "power").put("action", action))
     }
 
+    fun runDeck(id: String) {
+        send(JSONObject().put("cmd", "deck_run").put("id", id))
+    }
+
+    fun addDeck(label: String, type: String, value: String, color: String) {
+        send(
+            JSONObject()
+                .put("cmd", "deck_add")
+                .put("label", label)
+                .put("type", type)
+                .put("value", value)
+                .put("color", color)
+        )
+    }
+
+    fun deleteDeck(id: String) {
+        send(JSONObject().put("cmd", "deck_delete").put("id", id))
+    }
+
+    fun sendDiscord(action: String) {
+        send(JSONObject().put("cmd", "discord").put("action", action))
+    }
+
     fun setActiveTab(tab: Int) {
         activeTab = tab
         sendConfig()
@@ -82,10 +105,13 @@ class MixerClient(
     fun sendConfig() {
         val wantApps = activeTab == 1 || activeTab == 2   // MIXER or MEDIA
         val wantMedia = activeTab == 2                    // MEDIA only
+        val wantDeck = activeTab == 5                     // DECK only
+        val wantDiscord = activeTab == 6                  // DISCORD only
         val meters = wantApps && store.visualizers
         val lowPower = store.lowPowerMode
         val intervalMs = when {
-            !wantApps && !wantMedia -> 2000               // AUDIO / POWER / SETTINGS: heartbeat only
+            wantDiscord -> if (lowPower) 1500 else 600
+            !wantApps && !wantMedia -> 2000               // AUDIO / POWER / SETTINGS / DECK: light sync
             lowPower -> 1500
             !meters -> 1000
             else -> 250
@@ -95,6 +121,8 @@ class MixerClient(
                 .put("cmd", "config")
                 .put("apps", wantApps)
                 .put("media", wantMedia)
+                .put("deck", wantDeck)
+                .put("discord", wantDiscord)
                 .put("meters", meters)
                 .put("sendArt", wantMedia && !lowPower)
                 .put("intervalMs", intervalMs)
@@ -272,6 +300,52 @@ class MixerClient(
                     )
                 }
                 MixerState.mediaSessions = parsed
+            }
+
+            val deckArr = obj.optJSONArray("deckButtons")
+            if (deckArr != null) {
+                val deckList = ArrayList<DeckButtonInfo>(deckArr.length())
+                for (i in 0 until deckArr.length()) {
+                    val b = deckArr.getJSONObject(i)
+                    deckList.add(
+                        DeckButtonInfo(
+                            id = b.optString("id", ""),
+                            label = b.optString("label", "SHORTCUT"),
+                            type = b.optString("type", "hotkey"),
+                            value = b.optString("value", ""),
+                            color = b.optString("color", "green")
+                        )
+                    )
+                }
+                MixerState.deckButtons = deckList
+            }
+
+            val discObj = obj.optJSONObject("discord")
+            if (discObj != null) {
+                val membersArr = discObj.optJSONArray("members")
+                val membersList = ArrayList<DiscordMemberInfo>()
+                if (membersArr != null) {
+                    for (i in 0 until membersArr.length()) {
+                        val m = membersArr.getJSONObject(i)
+                        membersList.add(
+                            DiscordMemberInfo(
+                                id = m.optString("id", ""),
+                                name = m.optString("name", "User"),
+                                mute = m.optBoolean("mute", false),
+                                deaf = m.optBoolean("deaf", false)
+                            )
+                        )
+                    }
+                }
+                MixerState.discord = DiscordInfo(
+                    rpcConnected = discObj.optBoolean("rpcConnected", false),
+                    status = discObj.optString("status", "HOTKEY MODE"),
+                    muted = discObj.optBoolean("muted", false),
+                    deafened = discObj.optBoolean("deafened", false),
+                    channel = discObj.optString("channel", ""),
+                    lastEvent = discObj.optString("lastEvent", ""),
+                    members = membersList
+                )
             }
         } catch (_: Exception) {
             // Ignore a damaged line; the next update replaces it.

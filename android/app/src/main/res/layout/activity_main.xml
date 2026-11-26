@@ -71,60 +71,91 @@
             android:layout_marginBottom="14dp"
             android:background="@color/green_dim" />
 
-        <!-- Tabs -->
-        <LinearLayout
+        <!-- Scrollable retro tab bar -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:orientation="horizontal">
+            android:fillViewport="true"
+            android:scrollbars="none">
 
-            <Button
-                android:id="@+id/tabAudio"
-                style="@style/RetroTab"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginRight="6dp"
-                android:layout_weight="1"
-                android:paddingLeft="4dp"
-                android:paddingRight="4dp"
-                android:text="AUDIO"
-                android:textSize="12sp" />
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/tabMixer"
-                style="@style/RetroTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginRight="6dp"
-                android:layout_weight="1"
-                android:paddingLeft="4dp"
-                android:paddingRight="4dp"
-                android:text="MIXER"
-                android:textSize="12sp" />
+                <Button
+                    android:id="@+id/tabAudio"
+                    style="@style/RetroTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:minWidth="74dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="AUDIO"
+                    android:textSize="12sp" />
 
-            <Button
-                android:id="@+id/tabRemote"
-                style="@style/RetroTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginRight="6dp"
-                android:layout_weight="1"
-                android:paddingLeft="4dp"
-                android:paddingRight="4dp"
-                android:text="MEDIA"
-                android:textSize="12sp" />
+                <Button
+                    android:id="@+id/tabMixer"
+                    style="@style/RetroTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:minWidth="74dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="MIXER"
+                    android:textSize="12sp" />
 
-            <Button
-                android:id="@+id/tabPower"
-                style="@style/RetroTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:paddingLeft="4dp"
-                android:paddingRight="4dp"
-                android:text="POWER"
-                android:textSize="12sp" />
-        </LinearLayout>
+                <Button
+                    android:id="@+id/tabRemote"
+                    style="@style/RetroTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:minWidth="74dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="MEDIA"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/tabDeck"
+                    style="@style/RetroTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:minWidth="70dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="DECK"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/tabDiscord"
+                    style="@style/RetroTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:minWidth="84dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="DISCORD"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/tabPower"
+                    style="@style/RetroTab"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="74dp"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:text="POWER"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </HorizontalScrollView>
 
         <!-- Pages -->
         <FrameLayout
@@ -407,6 +438,8 @@
 
             <include layout="@layout/tab_mixer" />
             <include layout="@layout/tab_remote" />
+            <include layout="@layout/tab_deck" />
+            <include layout="@layout/tab_discord" />
             <include layout="@layout/tab_power" />
             <include layout="@layout/tab_settings" />
 
