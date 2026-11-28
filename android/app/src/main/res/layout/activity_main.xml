@@ -51,7 +51,7 @@
                     style="@style/RetroLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PHONE LINK // V2.0" />
+                    android:text="PHONE LINK // V2.1" />
             </LinearLayout>
 
             <Button

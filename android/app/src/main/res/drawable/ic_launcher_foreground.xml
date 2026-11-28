@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft ambient phosphor ring inside safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,23.5 A30.5,30.5 0 1,0 54,84.5 A30.5,30.5 0 1,0 54,23.5 Z"
+        android:strokeColor="#283DFF7F"
+        android:strokeWidth="1.8" />
+
+    <!-- Speaker glow halo -->
+    <path
+        android:fillColor="#263DFF7F"
+        android:pathData="M29,44 L40,44 L55.5,31.5 L55.5,76.5 L40,64 L29,64 Z" />
+
+    <!-- Crisp neon green speaker body + cone -->
+    <path
+        android:fillColor="#3DFF7F"
+        android:pathData="M31.5,45.5 L40.5,45.5 L53.5,34.5 L53.5,73.5 L40.5,62.5 L31.5,62.5 C30.4,62.5 29.5,61.6 29.5,60.5 L29.5,47.5 C29.5,46.4 30.4,45.5 31.5,45.5 Z" />
+
+    <!-- Subtle top highlight on speaker cone -->
+    <path
+        android:fillColor="#9BFFBD"
+        android:pathData="M40.5,45.5 L53.5,34.5 L53.5,38.5 L41.5,48.5 L31.5,48.5 L31.5,45.5 Z" />
+
+    <!-- Inner amber sound wave glow -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M60.8,45.5 A11.5,11.5 0 0,1 60.8,62.5"
+        android:strokeColor="#38FFB000"
+        android:strokeLineCap="round"
+        android:strokeWidth="7.5" />
+
+    <!-- Inner amber sound wave -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M60.8,45.5 A11.5,11.5 0 0,1 60.8,62.5"
+        android:strokeColor="#FFB000"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+
+    <!-- Outer amber-gold sound wave glow -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M68.2,38.2 A20.5,20.5 0 0,1 68.2,69.8"
+        android:strokeColor="#34FFB000"
+        android:strokeLineCap="round"
+        android:strokeWidth="7.5" />
+
+    <!-- Outer amber-gold sound wave -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M68.2,38.2 A20.5,20.5 0 0,1 68.2,69.8"
+        android:strokeColor="#FFC83D"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+</vector>

@@ -448,7 +448,7 @@ class StreamService : Service() {
         return builder
             .setContentTitle("Audio Hub")
             .setContentText("Active: $what")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setSmallIcon(R.drawable.ic_stat_audiohub)
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "STOP ALL", stopAll).build())

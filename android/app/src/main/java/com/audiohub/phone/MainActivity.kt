@@ -1450,7 +1450,7 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {
                 val txt = s?.toString()?.trim() ?: ""
                 store.customCallsign = txt
-                appSubtitle.text = if (txt.isNotEmpty()) txt.uppercase() else "PHONE LINK // V2.0"
+                appSubtitle.text = if (txt.isNotEmpty()) txt.uppercase() else "PHONE LINK // V2.1"
             }
         })
 
@@ -1615,7 +1615,7 @@ class MainActivity : Activity() {
         appTitle.setTextColor(p.accent)
         cursor.setTextColor(p.accent)
         appSubtitle.setTextColor(p.muted)
-        appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "PHONE LINK // V2.0"
+        appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "PHONE LINK // V2.1"
         headerDivider.setBackgroundColor(p.accentDim)
 
         RetroTheme.applyToTree(rootContainer, uiAppearance, dp)

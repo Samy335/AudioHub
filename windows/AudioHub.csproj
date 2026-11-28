@@ -16,7 +16,7 @@
     <!-- Icon and app info -->
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Audio Hub</Product>
-    <Version>1.0.0</Version>
+    <Version>2.1.0</Version>
 
     <!-- Small single-file exe. Uses the installed .NET 8 Desktop Runtime instead of bundling it. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

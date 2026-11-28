@@ -11,8 +11,15 @@ android {
         applicationId = "com.audiohub.phone"
         minSdk = 24            // Android 7.0+. Capturing phone audio needs Android 10+; the microphone works on all.
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 21
+        versionName = "2.1"
+    }
+
+    applicationVariants.all {
+        outputs.all {
+            val out = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            out.outputFileName = "Audio Hub.apk"
+        }
     }
 
     buildTypes {
