@@ -292,7 +292,23 @@
                                 </StackPanel>
                             </CheckBox>
 
-                            <TextBlock Text="WI-FI AUDIO LATENCY MODE" Style="{StaticResource Label}" Margin="0,12,0,8"/>
+                            <TextBlock Text="COLOR THEME &amp; APPEARANCE" Style="{StaticResource Label}" Margin="0,6,0,8"/>
+                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
+                                    BorderThickness="2" Padding="12,10" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <WrapPanel x:Name="ThemeSwatchesPanel" Margin="0,0,0,8"/>
+                                    <CheckBox x:Name="OledBlackCheck" Style="{StaticResource SettingCheck}"
+                                              Margin="0,4,0,8" Click="Appearance_Click">
+                                        <TextBlock Text="OLED PURE BLACK BACKGROUND" FontWeight="Bold"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="ScanlinesCheck" Style="{StaticResource SettingCheck}"
+                                              Margin="0,0,0,0" Click="Appearance_Click">
+                                        <TextBlock Text="CRT SCANLINE OVERLAY" FontWeight="Bold"/>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="WI-FI AUDIO LATENCY MODE" Style="{StaticResource Label}" Margin="0,6,0,8"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                 <RadioButton x:Name="LatencyLowRadio" Content="[ LOW ]" GroupName="latency"
                                              Style="{StaticResource TabButton}" Click="Latency_Click"/>
@@ -365,7 +381,7 @@
         </ScrollViewer>
 
         <!-- CRT scanlines on top of everything; cached as bitmap so WPF never re-rasterizes it -->
-        <Rectangle Grid.RowSpan="2" IsHitTestVisible="False" CacheMode="BitmapCache">
+        <Rectangle x:Name="ScanlinesOverlay" Grid.RowSpan="2" IsHitTestVisible="False" CacheMode="BitmapCache">
             <Rectangle.Fill>
                 <DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute"
                               Viewbox="0,0,4,4" ViewboxUnits="Absolute">

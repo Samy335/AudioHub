@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Landscape: title and tabs share one row; the audio panels sit side by side. Same view ids as portrait. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg">
@@ -9,22 +10,22 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingLeft="24dp"
-        android:paddingTop="10dp"
-        android:paddingRight="24dp">
+        android:paddingLeft="16dp"
+        android:paddingTop="8dp"
+        android:paddingRight="16dp">
 
-        <!-- Title + tabs on one row -->
+        <!-- Title + tabs on one compact row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_marginRight="12dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -33,29 +34,35 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/appTitle"
                         style="@style/RetroTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="AUDIO HUB" />
+                        android:text="AUDIO HUB"
+                        android:textSize="20sp" />
 
                     <TextView
                         android:id="@+id/cursor"
                         style="@style/RetroTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="_" />
+                        android:text="_"
+                        android:textSize="20sp" />
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/appSubtitle"
                     style="@style/RetroLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="PHONE LINK // V2.0" />
+                    android:text="PHONE LINK // V2.0"
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <HorizontalScrollView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:scrollbars="none">
 
                 <LinearLayout
@@ -69,9 +76,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="6dp"
-                        android:minWidth="68dp"
+                        android:minWidth="64dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="AUDIO"
                         android:textSize="12sp" />
 
@@ -81,9 +89,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="6dp"
-                        android:minWidth="68dp"
+                        android:minWidth="64dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="MIXER"
                         android:textSize="12sp" />
 
@@ -93,9 +102,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="6dp"
-                        android:minWidth="68dp"
+                        android:minWidth="64dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="MEDIA"
                         android:textSize="12sp" />
 
@@ -105,9 +115,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="6dp"
-                        android:minWidth="64dp"
+                        android:minWidth="60dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="DECK"
                         android:textSize="12sp" />
 
@@ -117,9 +128,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="6dp"
-                        android:minWidth="78dp"
+                        android:minWidth="74dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="DISCORD"
                         android:textSize="12sp" />
 
@@ -129,9 +141,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginRight="6dp"
-                        android:minWidth="68dp"
+                        android:minWidth="64dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="POWER"
                         android:textSize="12sp" />
 
@@ -140,14 +153,22 @@
                         style="@style/RetroTab"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minWidth="56dp"
+                        android:minWidth="52dp"
                         android:paddingLeft="8dp"
                         android:paddingRight="8dp"
+                        android:tag="tab"
                         android:text="SET"
                         android:textSize="12sp" />
                 </LinearLayout>
             </HorizontalScrollView>
         </LinearLayout>
+
+        <View
+            android:id="@+id/headerDivider"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_marginBottom="8dp"
+            android:background="@color/green_dim" />
 
         <!-- Pages -->
         <FrameLayout

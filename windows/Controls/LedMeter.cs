@@ -107,9 +107,15 @@ public sealed class LedMeter : FrameworkElement
         int lit = (int)(_shown * Segments + 0.5);
         _lastLit = lit;
 
+        var res = Application.Current?.Resources;
+        Brush low = res?["GreenBrush"] as Brush ?? Green;
+        Brush mid = res?["AmberBrush"] as Brush ?? Amber;
+        Brush high = res?["RedBrush"] as Brush ?? Red;
+        Brush off = res?["LedOffBrush"] as Brush ?? Off;
+
         for (int i = 0; i < Segments; i++)
         {
-            Brush brush = i >= lit ? Off : i < 12 ? Green : i < 17 ? Amber : Red;
+            Brush brush = i >= lit ? off : i < 12 ? low : i < 17 ? mid : high;
             dc.DrawRectangle(brush, null, new Rect(i * (width + gap), 0, width, ActualHeight));
         }
     }

@@ -60,6 +60,10 @@ public partial class MainWindow : Window
         StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
         AllowRemotePowerCheck.IsChecked = _settings.AllowRemotePower;
         _wifi.AllowRemotePower = _settings.AllowRemotePower;
+        OledBlackCheck.IsChecked = _settings.OledBlack;
+        ScanlinesCheck.IsChecked = _settings.ShowScanlines;
+        BuildThemeSwatches();
+        ApplyTheme();
         DiscordClientIdBox.Text = _settings.DiscordClientId;
         DiscordClientSecretBox.Text = _settings.DiscordClientSecret;
         DiscordStreamKeyBox.Text = _settings.DiscordStreamHotkey;
@@ -259,6 +263,58 @@ public partial class MainWindow : Window
                 Color = ((SolidColorBrush)onBrush).Color, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.9
             }
             : null;
+    }
+
+    private void BuildThemeSwatches()
+    {
+        ThemeSwatchesPanel.Children.Clear();
+        foreach (var t in ThemeService.Themes)
+        {
+            bool selected = t.Id == _settings.ThemeId;
+            var accent = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t.Accent));
+            var panel = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t.Panel));
+            var dim = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t.AccentDim));
+
+            var btn = new Button
+            {
+                Content = selected ? $"● {t.Name}" : t.Name,
+                Tag = t.Id,
+                Foreground = accent,
+                Background = panel,
+                BorderBrush = selected ? accent : dim,
+                BorderThickness = new Thickness(selected ? 2.5 : 1.5),
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+                Padding = new Thickness(10, 6, 10, 6),
+                Margin = new Thickness(0, 0, 6, 6),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            btn.Click += (_, _) =>
+            {
+                _settings.ThemeId = t.Id;
+                _settings.Save();
+                ApplyTheme();
+                BuildThemeSwatches();
+            };
+            ThemeSwatchesPanel.Children.Add(btn);
+        }
+    }
+
+    private void Appearance_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.OledBlack = OledBlackCheck.IsChecked == true;
+        _settings.ShowScanlines = ScanlinesCheck.IsChecked == true;
+        _settings.Save();
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        ThemeService.Apply(_settings.ThemeId, _settings.OledBlack);
+        ScanlinesOverlay.Visibility = _settings.ShowScanlines ? Visibility.Visible : Visibility.Collapsed;
+        LevelBar.InvalidateVisual();
+        MicLevelBar.InvalidateVisual();
     }
 
     private void Latency_Click(object sender, RoutedEventArgs e)

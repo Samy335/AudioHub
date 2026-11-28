@@ -88,6 +88,10 @@ class MainActivity : Activity() {
         var lastArtHash = ""
     }
 
+    private lateinit var rootContainer: View
+    private lateinit var appTitle: TextView
+    private lateinit var appSubtitle: TextView
+    private lateinit var headerDivider: View
     private lateinit var hostInput: EditText
     private lateinit var findButton: Button
     private lateinit var hintText: TextView
@@ -169,7 +173,18 @@ class MainActivity : Activity() {
     private lateinit var showDeckTabCheck: android.widget.CheckBox
     private lateinit var showDiscordTabCheck: android.widget.CheckBox
     private lateinit var showPowerTabCheck: android.widget.CheckBox
+    private lateinit var themeSwatchGrid: LinearLayout
+    private lateinit var accentSwatchRow: LinearLayout
+    private lateinit var oledBlackCheck: android.widget.CheckBox
+    private lateinit var cornerSpinner: android.widget.Spinner
+    private lateinit var buttonStyleSpinner: android.widget.Spinner
+    private lateinit var animSpinner: android.widget.Spinner
+    private lateinit var deckColsSpinner: android.widget.Spinner
+    private lateinit var compactModeCheck: android.widget.CheckBox
+    private lateinit var callsignInput: EditText
     private lateinit var settingsSummary: TextView
+    private var uiAppearance: UiAppearance = UiAppearance(RetroTheme.palettes[0], 8f, "outline", false, true)
+    private val activePalette: RetroPalette get() = uiAppearance.palette
 
     private lateinit var store: PcStore
     private var mixerClient: MixerClient? = null
@@ -202,6 +217,10 @@ class MainActivity : Activity() {
         pendingAction = savedInstanceState?.getInt("pending", PENDING_NONE) ?: PENDING_NONE
         tab = savedInstanceState?.getInt("tab", TAB_AUDIO) ?: TAB_AUDIO
 
+        rootContainer = findViewById(R.id.rootContainer)
+        appTitle = findViewById(R.id.appTitle)
+        appSubtitle = findViewById(R.id.appSubtitle)
+        headerDivider = findViewById(R.id.headerDivider)
         hostInput = findViewById(R.id.hostInput)
         findButton = findViewById(R.id.findButton)
         hintText = findViewById(R.id.hintText)
@@ -276,6 +295,15 @@ class MainActivity : Activity() {
         showDeckTabCheck = findViewById(R.id.showDeckTabCheck)
         showDiscordTabCheck = findViewById(R.id.showDiscordTabCheck)
         showPowerTabCheck = findViewById(R.id.showPowerTabCheck)
+        themeSwatchGrid = findViewById(R.id.themeSwatchGrid)
+        accentSwatchRow = findViewById(R.id.accentSwatchRow)
+        oledBlackCheck = findViewById(R.id.oledBlackCheck)
+        cornerSpinner = findViewById(R.id.cornerSpinner)
+        buttonStyleSpinner = findViewById(R.id.buttonStyleSpinner)
+        animSpinner = findViewById(R.id.animSpinner)
+        deckColsSpinner = findViewById(R.id.deckColsSpinner)
+        compactModeCheck = findViewById(R.id.compactModeCheck)
+        callsignInput = findViewById(R.id.callsignInput)
         settingsSummary = findViewById(R.id.settingsSummary)
         setupRemoteControls()
         setupDeckAndDiscordControls()
@@ -342,7 +370,18 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- tabs
 
-    private fun selectTab(selected: Int) {
+    private fun tabOrderIndex(t: Int): Int = when (t) {
+        TAB_AUDIO -> 0
+        TAB_MIXER -> 1
+        TAB_REMOTE -> 2
+        TAB_DECK -> 3
+        TAB_DISCORD -> 4
+        TAB_POWER -> 5
+        else -> 6
+    }
+
+    private fun selectTab(selected: Int, animate: Boolean = true) {
+        val prev = tab
         tab = selected
         StreamState.onAudioTab = (selected == TAB_AUDIO)
         pageAudio.visibility = if (selected == TAB_AUDIO) View.VISIBLE else View.GONE
@@ -360,11 +399,25 @@ class MainActivity : Activity() {
         styleTab(tabPower, selected == TAB_POWER)
         styleTab(tabSettings, selected == TAB_SETTINGS)
         mixerClient?.setActiveTab(selected)
+
+        if (animate && prev != selected) {
+            val activePage = when (selected) {
+                TAB_AUDIO -> pageAudio
+                TAB_MIXER -> pageMixer
+                TAB_REMOTE -> pageRemote
+                TAB_DECK -> pageDeck
+                TAB_DISCORD -> pageDiscord
+                TAB_POWER -> pagePower
+                else -> pageSettings
+            }
+            val goingRight = tabOrderIndex(selected) >= tabOrderIndex(prev)
+            RetroTheme.animateTabIn(activePage, store.animationStyle, goingRight)
+        }
     }
 
     private fun styleTab(button: Button, on: Boolean) {
-        button.setBackgroundResource(if (on) R.drawable.retro_tab_on else R.drawable.retro_tab_off)
-        button.setTextColor(getColor(if (on) R.color.black else R.color.green))
+        button.background = RetroTheme.makeTabDrawable(uiAppearance, on, resources.displayMetrics.density)
+        button.setTextColor(if (on) getColor(R.color.black) else activePalette.accent)
     }
 
     // ---------------------------------------------------------------- screen
@@ -516,6 +569,7 @@ class MainActivity : Activity() {
             view.findViewById(R.id.rowMute),
             view.findViewById(R.id.rowMeter)
         )
+        RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
         row.seek.max = 100
 
         row.seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -679,6 +733,7 @@ class MainActivity : Activity() {
             volSeek = view.findViewById(R.id.cardVolSeek),
             volMute = view.findViewById(R.id.cardVolMute)
         )
+        RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
 
         card.prevBtn.setOnClickListener { mixerClient?.sendMedia("prev", sessionId) }
         card.playPauseBtn.setOnClickListener { mixerClient?.sendMedia("play_pause", sessionId) }
@@ -857,7 +912,7 @@ class MainActivity : Activity() {
         object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, items) {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
-                v.setTextColor(getColor(R.color.green))
+                v.setTextColor(activePalette.accent)
                 v.typeface = android.graphics.Typeface.MONOSPACE
                 v.textSize = 13f
                 val pad = (8 * resources.displayMetrics.density).roundToInt()
@@ -867,8 +922,8 @@ class MainActivity : Activity() {
 
             override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val v = super.getDropDownView(position, convertView, parent) as TextView
-                v.setTextColor(getColor(R.color.text))
-                v.setBackgroundColor(getColor(R.color.panel))
+                v.setTextColor(activePalette.text)
+                v.setBackgroundColor(activePalette.panel)
                 v.typeface = android.graphics.Typeface.MONOSPACE
                 v.textSize = 13f
                 val pad = (12 * resources.displayMetrics.density).roundToInt()
@@ -885,16 +940,18 @@ class MainActivity : Activity() {
         onConfirm: () -> Unit
     ) {
         val view = layoutInflater.inflate(R.layout.dialog_retro_confirm, null)
+        RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
         val titleTv = view.findViewById<TextView>(R.id.retroDlgTitle)
         val msgTv = view.findViewById<TextView>(R.id.retroDlgMessage)
         val cancelBtn = view.findViewById<Button>(R.id.retroDlgCancel)
         val okBtn = view.findViewById<Button>(R.id.retroDlgOk)
 
         titleTv.text = title
-        if (destructive) titleTv.setTextColor(getColor(R.color.red))
+        titleTv.setTextColor(if (destructive) activePalette.danger else activePalette.secondary)
         msgTv.text = message
+        msgTv.setTextColor(activePalette.text)
         okBtn.text = confirmText
-        if (destructive) okBtn.setTextColor(getColor(R.color.red))
+        if (destructive) okBtn.setTextColor(activePalette.danger)
 
         val dialog = AlertDialog.Builder(this).setView(view).create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -908,7 +965,10 @@ class MainActivity : Activity() {
 
     private fun showRetroPicker(title: String, items: List<String>, onPick: (Int) -> Unit) {
         val view = layoutInflater.inflate(R.layout.dialog_retro_confirm, null)
-        view.findViewById<TextView>(R.id.retroDlgTitle).text = title
+        RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
+        val titleTv = view.findViewById<TextView>(R.id.retroDlgTitle)
+        titleTv.text = title
+        titleTv.setTextColor(activePalette.secondary)
         view.findViewById<TextView>(R.id.retroDlgMessage).visibility = View.GONE
         view.findViewById<View>(R.id.retroDlgOk).visibility = View.GONE
         val listBox = view.findViewById<LinearLayout>(R.id.retroDlgList)
@@ -922,10 +982,13 @@ class MainActivity : Activity() {
             val btn = Button(this, null, 0, R.style.RetroButton).apply {
                 text = label
                 textSize = 12f
+                background = RetroTheme.makeButtonDrawable(uiAppearance, dp)
+                setTextColor(activePalette.accent)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = (8 * dp).roundToInt() }
+                RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
                 setOnClickListener {
                     dialog.dismiss()
                     onPick(idx)
@@ -988,6 +1051,7 @@ class MainActivity : Activity() {
         }
 
         val view = layoutInflater.inflate(R.layout.dialog_add_deck, null)
+        RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
         val catSpinner = view.findViewById<android.widget.Spinner>(R.id.addDeckCatSpinner)
         val presetLabel = view.findViewById<TextView>(R.id.addDeckPresetLabel)
         val presetWrap = view.findViewById<View>(R.id.addDeckPresetWrap)
@@ -1108,7 +1172,12 @@ class MainActivity : Activity() {
             allButtons.filter { it.category.equals(selectedDeckCategory, ignoreCase = true) }
         }
 
-        val key = "$selectedDeckCategory||" + buttons.joinToString("|") {
+        val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val cols = if (store.deckColumns in 2..4) store.deckColumns else if (isLandscape) 4 else 2
+        val animateBtns = uiAppearance.animateButtons
+        val compact = uiAppearance.compact
+
+        val key = "$selectedDeckCategory|$cols|${activePalette.id}|${store.accentOverrideId}|${store.cornerStyle}|${store.buttonStyle}|$compact||" + buttons.joinToString("|") {
             "${it.id}:${it.label}:${it.value}:${it.color}:${it.category}:${it.icon != null}"
         }
         if (key == lastDeckKey) return
@@ -1121,7 +1190,7 @@ class MainActivity : Activity() {
                 text = if (connected) "NO BUTTONS IN ${selectedDeckCategory.uppercase()} YET. TAP [ + ADD ] ABOVE." else "CONNECT TO YOUR PC TO USE STREAM DECK."
                 typeface = android.graphics.Typeface.MONOSPACE
                 textSize = 12f
-                setTextColor(getColor(R.color.muted))
+                setTextColor(activePalette.muted)
             }
             deckGrid.addView(emptyTv)
             return
@@ -1132,17 +1201,25 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    bottomMargin = (10 * dp).roundToInt()
+                    bottomMargin = ((if (compact) 6 else 8) * dp).roundToInt()
                 }
             }
-            for (col in 0..1) {
+            for (col in 0 until cols) {
                 val idx = i + col
                 if (idx < buttons.size) {
                     val b = buttons[idx]
                     val tile = layoutInflater.inflate(R.layout.item_deck_tile, row, false)
                     val lp = tile.layoutParams as LinearLayout.LayoutParams
-                    if (col == 0) lp.rightMargin = (8 * dp).roundToInt()
+                    if (col < cols - 1) lp.rightMargin = ((if (compact) 6 else 8) * dp).roundToInt()
                     tile.layoutParams = lp
+                    if (compact) {
+                        tile.minimumHeight = (78 * dp).roundToInt()
+                        val padV = (7 * dp).roundToInt()
+                        val padH = (6 * dp).roundToInt()
+                        tile.setPadding(padH, padV, padH, padV)
+                    }
+                    tile.background = RetroTheme.makeButtonDrawable(uiAppearance, dp)
+                    RetroTheme.attachPressAnimation(tile, animateBtns)
 
                     val accent = deckColor(b.color)
                     val iconIv = tile.findViewById<ImageView>(R.id.deckTileIcon)
@@ -1189,7 +1266,7 @@ class MainActivity : Activity() {
                 }
             }
             deckGrid.addView(row)
-            i += 2
+            i += cols
         }
     }
 
@@ -1352,6 +1429,208 @@ class MainActivity : Activity() {
         showDeckTabCheck.setOnCheckedChangeListener { _, on -> store.showTabDeck = on; applyTabVisibility() }
         showDiscordTabCheck.setOnCheckedChangeListener { _, on -> store.showTabDiscord = on; applyTabVisibility() }
         showPowerTabCheck.setOnCheckedChangeListener { _, on -> store.showTabPower = on; applyTabVisibility() }
+
+        // OLED pure black + compact density + custom callsign
+        oledBlackCheck.isChecked = store.oledBlack
+        oledBlackCheck.setOnCheckedChangeListener { _, on ->
+            store.oledBlack = on
+            applyThemeAndAnimations()
+        }
+
+        compactModeCheck.isChecked = store.compactMode
+        compactModeCheck.setOnCheckedChangeListener { _, on ->
+            store.compactMode = on
+            applyThemeAndAnimations()
+        }
+
+        callsignInput.setText(store.customCallsign)
+        callsignInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val txt = s?.toString()?.trim() ?: ""
+                store.customCallsign = txt
+                appSubtitle.text = if (txt.isNotEmpty()) txt.uppercase() else "PHONE LINK // V2.0"
+            }
+        })
+
+        // Corner style selector
+        cornerSpinner.adapter = retroSpinnerAdapter(RetroTheme.cornerNames)
+        cornerSpinner.setSelection(RetroTheme.cornerIds.indexOf(store.cornerStyle).coerceAtLeast(0), false)
+        cornerSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val picked = RetroTheme.cornerIds[pos]
+                if (picked != store.cornerStyle) {
+                    store.cornerStyle = picked
+                    applyThemeAndAnimations()
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        // Button style selector
+        buttonStyleSpinner.adapter = retroSpinnerAdapter(RetroTheme.buttonStyleNames)
+        buttonStyleSpinner.setSelection(RetroTheme.buttonStyleIds.indexOf(store.buttonStyle).coerceAtLeast(0), false)
+        buttonStyleSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val picked = RetroTheme.buttonStyleIds[pos]
+                if (picked != store.buttonStyle) {
+                    store.buttonStyle = picked
+                    applyThemeAndAnimations()
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        // Animation style selector
+        animSpinner.adapter = retroSpinnerAdapter(RetroTheme.animationNames)
+        val savedAnimIdx = RetroTheme.animationIds.indexOf(store.animationStyle).coerceAtLeast(0)
+        animSpinner.setSelection(savedAnimIdx, false)
+        animSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val picked = RetroTheme.animationIds[pos]
+                if (picked != store.animationStyle) {
+                    store.animationStyle = picked
+                    applyThemeAndAnimations()
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        // Stream Deck column count selector
+        deckColsSpinner.adapter = retroSpinnerAdapter(RetroTheme.deckColNames)
+        deckColsSpinner.setSelection(RetroTheme.deckColIds.indexOf(store.deckColumns).coerceAtLeast(0), false)
+        deckColsSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val picked = RetroTheme.deckColIds[pos]
+                if (picked != store.deckColumns) {
+                    store.deckColumns = picked
+                    lastDeckKey = ""
+                    if (tab == TAB_DECK) renderDeck()
+                }
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        applyThemeAndAnimations()
+    }
+
+    private fun renderThemeSwatches() {
+        val dp = resources.displayMetrics.density
+        val r = uiAppearance.cornerRadiusDp * dp
+        val selectedTheme = store.themeId
+        val selectedAccent = store.accentOverrideId
+
+        // 2-column theme palette swatches
+        themeSwatchGrid.removeAllViews()
+        val pals = RetroTheme.palettes
+        var i = 0
+        while (i < pals.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (6 * dp).roundToInt() }
+            }
+            for (col in 0..1) {
+                val idx = i + col
+                if (idx < pals.size) {
+                    val pal = pals[idx]
+                    val isSel = pal.id == selectedTheme
+                    val tile = Button(this).apply {
+                        tag = "swatch"
+                        text = if (isSel) "● ${pal.displayName}" else pal.displayName
+                        typeface = android.graphics.Typeface.MONOSPACE
+                        textSize = 11f
+                        setTextColor(pal.accent)
+                        isAllCaps = true
+                        minHeight = (42 * dp).roundToInt()
+                        minimumHeight = (42 * dp).roundToInt()
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(pal.panel)
+                            setStroke(((if (isSel) 3f else 1.5f) * dp).roundToInt(), if (isSel) pal.accent else pal.accentDim)
+                            cornerRadius = r
+                        }
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (col == 0) rightMargin = (6 * dp).roundToInt()
+                        }
+                        RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                        setOnClickListener {
+                            store.themeId = pal.id
+                            applyThemeAndAnimations()
+                        }
+                    }
+                    row.addView(tile)
+                }
+            }
+            themeSwatchGrid.addView(row)
+            i += 2
+        }
+
+        // Horizontal mix-and-match accent color chips
+        accentSwatchRow.removeAllViews()
+        for (choice in RetroTheme.accentOverrides) {
+            val isSel = choice.id == selectedAccent
+            val chipColor = if (choice.color != 0) choice.color else activePalette.accent
+            val chip = Button(this).apply {
+                tag = "swatch"
+                text = if (isSel) "[ ${choice.label} ]" else choice.label
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 11f
+                setTextColor(if (isSel) Color.BLACK else chipColor)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = (36 * dp).roundToInt()
+                minimumHeight = (36 * dp).roundToInt()
+                val padH = (10 * dp).roundToInt()
+                setPadding(padH, 0, padH, 0)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (isSel) chipColor else Color.BLACK)
+                    setStroke((2 * dp).roundToInt(), chipColor)
+                    cornerRadius = r
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = (6 * dp).roundToInt() }
+                RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                setOnClickListener {
+                    store.accentOverrideId = choice.id
+                    applyThemeAndAnimations()
+                }
+            }
+            accentSwatchRow.addView(chip)
+        }
+    }
+
+    private fun applyThemeAndAnimations() {
+        uiAppearance = RetroTheme.resolve(store)
+        val p = uiAppearance.palette
+        val dp = resources.displayMetrics.density
+
+        rootContainer.setBackgroundColor(p.bg)
+        window.statusBarColor = p.bg
+        window.navigationBarColor = p.bg
+        appTitle.setTextColor(p.accent)
+        cursor.setTextColor(p.accent)
+        appSubtitle.setTextColor(p.muted)
+        appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "PHONE LINK // V2.0"
+        headerDivider.setBackgroundColor(p.accentDim)
+
+        RetroTheme.applyToTree(rootContainer, uiAppearance, dp)
+        renderThemeSwatches()
+
+        // Re-tint spinner text cleanly to the new accent color.
+        (cornerSpinner.selectedView as? TextView)?.setTextColor(p.accent)
+        (buttonStyleSpinner.selectedView as? TextView)?.setTextColor(p.accent)
+        (animSpinner.selectedView as? TextView)?.setTextColor(p.accent)
+        (deckColsSpinner.selectedView as? TextView)?.setTextColor(p.accent)
+        (deckCategorySpinner.selectedView as? TextView)?.setTextColor(p.accent)
+
+        selectTab(tab, animate = false)
+        lastDeckKey = "" // redraw deck tiles with new theme, corners & press animation
+        if (tab == TAB_DECK) renderDeck()
     }
 
     private fun applyTabVisibility() {

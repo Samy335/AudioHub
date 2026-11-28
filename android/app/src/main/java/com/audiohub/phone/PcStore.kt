@@ -102,6 +102,51 @@ class PcStore(context: Context) {
         get() = prefs.getBoolean("showTabPower", true)
         set(value) { prefs.edit().putBoolean("showTabPower", value).apply() }
 
+    /** Selected UI color theme id: "matrix", "amber", "cyan", "crimson", "vapor", "purple", "solar", "mint", "cobalt", "mono". */
+    var themeId: String
+        get() = prefs.getString("themeId", "matrix") ?: "matrix"
+        set(value) { prefs.edit().putString("themeId", value).apply() }
+
+    /** Optional mix-and-match accent color override ("auto", "green", "cyan", "amber", "pink", etc.). */
+    var accentOverrideId: String
+        get() = prefs.getString("accentOverrideId", "auto") ?: "auto"
+        set(value) { prefs.edit().putString("accentOverrideId", value).apply() }
+
+    /** Pure black #000000 background for OLED displays. */
+    var oledBlack: Boolean
+        get() = prefs.getBoolean("oledBlack", false)
+        set(value) { prefs.edit().putBoolean("oledBlack", value).apply() }
+
+    /** Corner geometry: "sharp" (0dp), "rounded" (8dp), or "pill" (14dp). */
+    var cornerStyle: String
+        get() = prefs.getString("cornerStyle", "rounded") ?: "rounded"
+        set(value) { prefs.edit().putString("cornerStyle", value).apply() }
+
+    /** Button fill style: "outline", "tinted", or "neon". */
+    var buttonStyle: String
+        get() = prefs.getString("buttonStyle", "outline") ?: "outline"
+        set(value) { prefs.edit().putString("buttonStyle", value).apply() }
+
+    /** Compact spacing mode for fitting more controls on screen. */
+    var compactMode: Boolean
+        get() = prefs.getBoolean("compactMode", false)
+        set(value) { prefs.edit().putBoolean("compactMode", value).apply() }
+
+    /** Stream Deck columns override: 0 = Auto (2 portrait / 4 landscape), or 2, 3, 4. */
+    var deckColumns: Int
+        get() = prefs.getInt("deckColumns", 0)
+        set(value) { prefs.edit().putInt("deckColumns", value).apply() }
+
+    /** Custom subtitle/callsign shown under the AUDIO HUB header (empty = default). */
+    var customCallsign: String
+        get() = prefs.getString("customCallsign", "") ?: ""
+        set(value) { prefs.edit().putString("customCallsign", value.trim()).apply() }
+
+    /** Tab & button animation style: "slide", "fade", "pop", "off". */
+    var animationStyle: String
+        get() = prefs.getString("animationStyle", "slide") ?: "slide"
+        set(value) { prefs.edit().putString("animationStyle", value).apply() }
+
     val paired: Boolean get() = key != null
 
     /** Forgets the pairing (the PC refused this phone, or it was forgotten on the PC). */

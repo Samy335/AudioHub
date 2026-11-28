@@ -25,6 +25,15 @@ public sealed class AppSettings
     /// <summary>Allow paired phones to lock, sleep, or shut down this PC remotely.</summary>
     public bool AllowRemotePower { get; set; } = true;
 
+    /// <summary>Windows UI color theme ("matrix", "amber", "cyan", "crimson", "vapor", "purple", "solar", "mint", "cobalt", "mono").</summary>
+    public string ThemeId { get; set; } = "matrix";
+
+    /// <summary>Pure black #000000 background for OLED monitors.</summary>
+    public bool OledBlack { get; set; }
+
+    /// <summary>Show CRT scanline overlay in the Windows UI.</summary>
+    public bool ShowScanlines { get; set; } = true;
+
     /// <summary>Custom Stream Deck shortcut buttons synced to the phone's DECK tab.</summary>
     public List<DeckButton>? DeckButtons { get; set; }
 

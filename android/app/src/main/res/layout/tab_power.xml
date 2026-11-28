@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dedicated POWER tab so PC power buttons are isolated from audio/media controls. -->
+<!-- Dedicated POWER tab: compact 2x2 grid so all 4 buttons fit cleanly in both portrait & landscape. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/pagePower"
     android:layout_width="match_parent"
@@ -12,26 +12,26 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingBottom="16dp">
+        android:paddingBottom="12dp">
 
         <TextView
             android:id="@+id/powerStatus"
             style="@style/RetroLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="8dp"
             android:text="> IDLE" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
+            android:layout_marginBottom="10dp"
             android:background="@drawable/retro_panel"
             android:orientation="vertical"
-            android:paddingLeft="16dp"
-            android:paddingTop="16dp"
-            android:paddingRight="21dp"
-            android:paddingBottom="21dp">
+            android:paddingLeft="14dp"
+            android:paddingTop="14dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="18dp">
 
             <TextView
                 style="@style/RetroHeading"
@@ -44,42 +44,68 @@
                 style="@style/RetroBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="LOCK TO LOGIN SCREEN, SLEEP, RESTART, OR SHUT DOWN YOUR PC REMOTELY. SLEEP, RESTART AND SHUTDOWN ALWAYS ASK BEFORE RUNNING." />
+                android:layout_marginTop="6dp"
+                android:text="LOCK, SLEEP, RESTART, OR SHUT DOWN YOUR PC. SLEEP, RESTART &amp; SHUTDOWN ALWAYS ASK FIRST." />
 
-            <Button
-                android:id="@+id/powerLockBtn"
-                style="@style/RetroButton"
+            <!-- Row 1: Lock + Sleep -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="[ LOCK SCREEN ]" />
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/powerSleepBtn"
-                style="@style/RetroButton"
+                <Button
+                    android:id="@+id/powerLockBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:minHeight="62dp"
+                    android:minWidth="0dp"
+                    android:text="[ LOCK ]" />
+
+                <Button
+                    android:id="@+id/powerSleepBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="62dp"
+                    android:minWidth="0dp"
+                    android:text="[ SLEEP ]" />
+            </LinearLayout>
+
+            <!-- Row 2: Restart + Shutdown -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="[ SLEEP PC ]" />
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/powerRestartBtn"
-                style="@style/RetroButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="[ RESTART PC ]"
-                android:textColor="@color/red" />
+                <Button
+                    android:id="@+id/powerRestartBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1"
+                    android:minHeight="62dp"
+                    android:minWidth="0dp"
+                    android:text="[ RESTART ]"
+                    android:textColor="@color/red" />
 
-            <Button
-                android:id="@+id/powerShutdownBtn"
-                style="@style/RetroButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="[ SHUTDOWN PC ]"
-                android:textColor="@color/red" />
+                <Button
+                    android:id="@+id/powerShutdownBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="62dp"
+                    android:minWidth="0dp"
+                    android:text="[ SHUTDOWN ]"
+                    android:textColor="@color/red" />
+            </LinearLayout>
         </LinearLayout>
 
     </LinearLayout>

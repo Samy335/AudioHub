@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The SETTINGS tab: turn off visualizers, CRT scanlines, or enable Battery & Network Saver. -->
+<!-- The SETTINGS tab: Performance, Visible Tabs, Visual Color Swatches, Themes, Corners, Animations & Layout. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/pageSettings"
     android:layout_width="match_parent"
@@ -14,35 +14,293 @@
         android:orientation="vertical"
         android:paddingBottom="16dp">
 
+        <!-- [1] Themes & Color Customizations (put first so it's immediately accessible!) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
+            android:layout_marginBottom="12dp"
             android:background="@drawable/retro_panel"
             android:orientation="vertical"
-            android:paddingLeft="16dp"
-            android:paddingTop="16dp"
-            android:paddingRight="21dp"
-            android:paddingBottom="21dp">
+            android:paddingLeft="14dp"
+            android:paddingTop="14dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="18dp">
 
             <TextView
                 style="@style/RetroHeading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="[1] PERFORMANCE &amp; BATTERY" />
+                android:text="[1] COLOR THEMES &amp; STYLE" />
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="6dp"
+                android:text="TAP A THEME (10 PALETTES)" />
+
+            <!-- 2-column glowing visual theme swatch grid populated from code -->
+            <LinearLayout
+                android:id="@+id/themeSwatchGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="6dp"
+                android:text="MIX &amp; MATCH ACCENT COLOR" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/accentSwatchRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <CheckBox
+                android:id="@+id/oledBlackCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="OLED PURE BLACK BACKGROUND"
+                android:textColor="@color/text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="CORNER STYLE" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/retro_input"
+                android:padding="2dp"
+                android:tag="inputWrap">
+
+                <Spinner
+                    android:id="@+id/cornerSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:popupBackground="@color/panel" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="BUTTON STYLE" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/retro_input"
+                android:padding="2dp"
+                android:tag="inputWrap">
+
+                <Spinner
+                    android:id="@+id/buttonStyleSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:popupBackground="@color/panel" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="TAB &amp; BUTTON ANIMATION" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/retro_input"
+                android:padding="2dp"
+                android:tag="inputWrap">
+
+                <Spinner
+                    android:id="@+id/animSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:popupBackground="@color/panel" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="STREAM DECK GRID COLUMNS" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/retro_input"
+                android:padding="2dp"
+                android:tag="inputWrap">
+
+                <Spinner
+                    android:id="@+id/deckColsSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:popupBackground="@color/panel" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/compactModeCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="COMPACT TILES (FIT MORE ON SCREEN)"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="4dp"
+                android:text="CUSTOM HEADER CALLSIGN" />
+
+            <EditText
+                android:id="@+id/callsignInput"
+                style="@style/RetroInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="PHONE LINK // V2.0"
+                android:imeOptions="actionDone"
+                android:inputType="textCapCharacters"
+                android:maxLength="32" />
+        </LinearLayout>
+
+        <!-- [2] Show / Hide Tabs -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/retro_panel"
+            android:orientation="vertical"
+            android:paddingLeft="14dp"
+            android:paddingTop="14dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="18dp">
+
+            <TextView
+                style="@style/RetroHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="[2] VISIBLE TABS" />
 
             <TextView
                 style="@style/RetroBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="TURN OFF VISUALIZERS OR ENABLE BATTERY SAVER TO REDUCE WI-FI TRAFFIC, PHONE BATTERY DRAIN, AND PC CPU USAGE." />
+                android:layout_marginTop="6dp"
+                android:text="HIDE ANY TABS YOU DO NOT USE TO KEEP THE TOP BAR CLEAN." />
+
+            <CheckBox
+                android:id="@+id/showMixerTabCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="MIXER TAB (PC APP VOLUMES)"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/showMediaTabCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="MEDIA TAB (NOW PLAYING)"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/showDeckTabCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="DECK TAB (STREAM DECK SHORTCUTS)"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/showDiscordTabCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="DISCORD TAB (VOICE &amp; STREAM)"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/showPowerTabCheck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:buttonTint="@color/green"
+                android:fontFamily="monospace"
+                android:text="POWER TAB (LOCK / SLEEP / RESTART / SHUTDOWN)"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- [3] Performance & Battery -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/retro_panel"
+            android:orientation="vertical"
+            android:paddingLeft="14dp"
+            android:paddingTop="14dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="18dp">
+
+            <TextView
+                style="@style/RetroHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="[3] PERFORMANCE &amp; BATTERY" />
 
             <CheckBox
                 android:id="@+id/visualizersCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
                 android:buttonTint="@color/green"
                 android:fontFamily="monospace"
                 android:text="AUDIO VISUALIZERS (LED LEVEL METERS)"
@@ -56,13 +314,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="32dp"
                 android:layout_marginTop="2dp"
-                android:text="WHEN OFF: HIDES ALL LED BARS, STOPS PEAK METERING ON THE PC, AND DROPS SYNC RATE FROM 4 HZ TO 1 HZ. VISUALIZERS ALSO AUTO-PAUSE WHEN YOU ARE ON TABS WITHOUT METERS." />
+                android:text="AUTO-PAUSES ON TABS WITHOUT METERS. TURN OFF TO DROP SYNC FROM 4 HZ TO 1 HZ." />
 
             <CheckBox
                 android:id="@+id/lowPowerCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:buttonTint="@color/green"
                 android:fontFamily="monospace"
                 android:text="BATTERY &amp; NETWORK SAVER MODE"
@@ -76,13 +334,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="32dp"
                 android:layout_marginTop="2dp"
-                android:text="SLOWS BACKGROUND SYNC TO 1.5 SEC AND SKIPS MEDIA ARTWORK DOWNLOADS (CONTROLS STILL APPLY INSTANTLY)." />
+                android:text="SLOWS SYNC TO 1.5 SEC AND SKIPS MEDIA ARTWORK DOWNLOADS." />
 
             <CheckBox
                 android:id="@+id/scanlinesCheck"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:buttonTint="@color/green"
                 android:fontFamily="monospace"
                 android:text="CRT SCANLINE OVERLAY"
@@ -91,103 +349,14 @@
                 android:textStyle="bold" />
 
             <TextView
-                style="@style/RetroDim"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="32dp"
-                android:layout_marginTop="2dp"
-                android:text="TURN OFF TO SKIP FULL-SCREEN SCANLINE DRAWING AND SAVE GPU POWER." />
-
-            <TextView
                 android:id="@+id/settingsSummary"
                 style="@style/RetroLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="14dp"
                 android:background="@color/black"
                 android:padding="10dp"
-                android:text="> SYNC: 250 MS (4 HZ) · METERS: ON · ART: ON" />
-        </LinearLayout>
-
-        <!-- [2] Show / Hide Tabs -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
-            android:background="@drawable/retro_panel"
-            android:orientation="vertical"
-            android:paddingLeft="16dp"
-            android:paddingTop="16dp"
-            android:paddingRight="21dp"
-            android:paddingBottom="21dp">
-
-            <TextView
-                style="@style/RetroHeading"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="[2] VISIBLE TABS" />
-
-            <TextView
-                style="@style/RetroBody"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="HIDE ANY TABS YOU DO NOT USE TO KEEP THE TOP BAR CLEAN." />
-
-            <CheckBox
-                android:id="@+id/showMixerTabCheck"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:buttonTint="@color/green"
-                android:fontFamily="monospace"
-                android:text="MIXER TAB (PC APP VOLUMES)"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
-
-            <CheckBox
-                android:id="@+id/showMediaTabCheck"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:buttonTint="@color/green"
-                android:fontFamily="monospace"
-                android:text="MEDIA TAB (NOW PLAYING)"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
-
-            <CheckBox
-                android:id="@+id/showDeckTabCheck"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:buttonTint="@color/green"
-                android:fontFamily="monospace"
-                android:text="DECK TAB (STREAM DECK SHORTCUTS)"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
-
-            <CheckBox
-                android:id="@+id/showDiscordTabCheck"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:buttonTint="@color/green"
-                android:fontFamily="monospace"
-                android:text="DISCORD TAB (VOICE &amp; STREAM)"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
-
-            <CheckBox
-                android:id="@+id/showPowerTabCheck"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:buttonTint="@color/green"
-                android:fontFamily="monospace"
-                android:text="POWER TAB (LOCK / SLEEP / RESTART / SHUTDOWN)"
-                android:textColor="@color/text"
-                android:textSize="13sp" />
+                android:text="> SYNC: 250 MS (ON-DEMAND) · METERS: ON · ART: ON" />
         </LinearLayout>
 
     </LinearLayout>
