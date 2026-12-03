@@ -15,12 +15,17 @@ data class MixerApp(
 /** One active media playback session from Windows SMTC (Spotify, YouTube, VLC, etc.). */
 data class MediaInfo(
     val id: String = "",
+    val appId: String = "",
     val app: String = "",
     val emblem: String = "none",
     val mixerId: String = "",
     val title: String = "",
     val artist: String = "",
     val playing: Boolean = false,
+    val posMs: Long = 0L,
+    val durMs: Long = 0L,
+    val canSeek: Boolean = false,
+    val receivedAtMs: Long = 0L,
     val artHash: String = "",
     val art: Bitmap? = null
 )

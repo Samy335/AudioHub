@@ -3,56 +3,98 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:AudioHub.Controls"
         Title="Audio Hub"
-        Width="620" Height="700" MinWidth="520" MinHeight="460"
+        Width="780" Height="740" MinWidth="600" MinHeight="520"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}"
-        FontFamily="Consolas">
+        Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{DynamicResource UiFontFamily}">
 
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="196"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- ================= Header and tabs ================= -->
-        <StackPanel Grid.Row="0" Margin="26,20,26,10">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="AUDIO HUB" Style="{StaticResource Title}"/>
-                <TextBlock x:Name="BlinkCursor" Text="_" Style="{StaticResource Title}"/>
-            </StackPanel>
-            <TextBlock Text="PC LINK // V2.1" Style="{StaticResource Label}" Margin="0,2,0,0"/>
-            <Rectangle Height="3" Fill="{StaticResource GreenDimBrush}" Margin="0,14,0,16"/>
-            <StackPanel Orientation="Horizontal">
-                <RadioButton x:Name="TabBluetooth" Content="[ BLUETOOTH ]" GroupName="tabs" IsChecked="True"
-                             Style="{StaticResource TabButton}" Click="Tab_Click"/>
-                <RadioButton x:Name="TabWifi" Content="[ WI-FI ]" GroupName="tabs"
-                             Style="{StaticResource TabButton}" Click="Tab_Click"/>
-                <RadioButton x:Name="TabSettings" Content="[ SETTINGS ]" GroupName="tabs"
-                             Style="{StaticResource TabButton}" Click="Tab_Click"/>
-            </StackPanel>
-        </StackPanel>
+        <!-- ================= FLOATING LIQUID GLASS LEFT SIDEBAR (rail / split designs) ================= -->
+        <Border x:Name="SidebarPanel" Grid.Column="0" Grid.RowSpan="2"
+                Style="{StaticResource GlassPanel}"
+                Margin="14,14,0,14" Padding="14,16">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" Fill="{DynamicResource GreenBrush}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Audio Hub" Style="{StaticResource Title}" FontSize="19"/>
+                        <TextBlock x:Name="BlinkCursor" Text="_" Style="{StaticResource Title}" FontSize="19"
+                                   Foreground="{DynamicResource GreenBrush}" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <TextBlock Text="PC Link · v2.2" Style="{StaticResource Dim}" Margin="18,2,0,16"/>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <Grid Margin="26,8,26,16">
+                    <RadioButton x:Name="SideTabBluetooth" Content="Bluetooth" GroupName="sideTabs" IsChecked="True"
+                                 Style="{StaticResource SidebarNavButton}" Click="SideTab_Click"/>
+                    <RadioButton x:Name="SideTabWifi" Content="Wi-Fi &amp; Link" GroupName="sideTabs"
+                                 Style="{StaticResource SidebarNavButton}" Click="SideTab_Click"/>
+                    <RadioButton x:Name="SideTabSettings" Content="Settings" GroupName="sideTabs"
+                                 Style="{StaticResource SidebarNavButton}" Click="SideTab_Click"/>
+                </StackPanel>
+
+                <!-- Bottom live badge inside sidebar -->
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource InsetBox}" Padding="10,8" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="SidebarDesignLabel" Text="Liquid Glass Studio" Style="{StaticResource Label}" FontSize="11"/>
+                        <TextBlock x:Name="SidebarStatusLabel" Text="Ready · Low Idle CPU" Style="{StaticResource Dim}" FontSize="10.5" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Grid/>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= FLOATING LIQUID GLASS TOP BAR (top-pill / console designs) ================= -->
+        <Border x:Name="TopBarPanel" Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0"
+                Style="{StaticResource GlassPanel}"
+                Margin="18,14,18,6" Padding="14,10" Visibility="Collapsed">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,18,0">
+                    <Ellipse Width="10" Height="10" Fill="{DynamicResource GreenBrush}" Margin="0,0,8,0"/>
+                    <TextBlock Text="Audio Hub" Style="{StaticResource Title}" FontSize="18" VerticalAlignment="Center"/>
+                    <TextBlock Text="v2.2" Style="{StaticResource Label}" Margin="8,3,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="TabBluetooth" Content="Bluetooth" GroupName="tabs" IsChecked="True"
+                                 Style="{StaticResource TabButton}" Click="Tab_Click"/>
+                    <RadioButton x:Name="TabWifi" Content="Wi-Fi &amp; Link" GroupName="tabs"
+                                 Style="{StaticResource TabButton}" Click="Tab_Click"/>
+                    <RadioButton x:Name="TabSettings" Content="Settings" GroupName="tabs"
+                                 Style="{StaticResource TabButton}" Click="Tab_Click"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ================= MAIN WORKSPACE ================= -->
+        <ScrollViewer Grid.Column="1" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="18,14,18,18">
 
                 <!-- ================= BLUETOOTH TAB ================= -->
                 <StackPanel x:Name="PageBluetooth">
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
-                                <Button DockPanel.Dock="Right" Content="[ REFRESH ]"
+                                <Button DockPanel.Dock="Right" Content="Refresh"
                                         Style="{StaticResource GhostButton}" Click="Refresh_Click"/>
-                                <TextBlock Text="[1] BLUETOOTH" Style="{StaticResource Heading}"
+                                <TextBlock Text="Bluetooth Audio Receiver" Style="{StaticResource Heading}"
                                            VerticalAlignment="Center"/>
                             </DockPanel>
-                            <TextBlock Style="{StaticResource Body}" Margin="0,0,0,14"
-                                       Text="PAIR YOUR PHONE IN WINDOWS FIRST, THEN PICK IT HERE. ITS AUDIO PLAYS THROUGH THIS PC."/>
+                            <TextBlock Style="{StaticResource Dim}" Margin="0,0,0,14"
+                                       Text="Pair your phone in Windows Bluetooth settings first, then pick it below to play its audio through your PC speakers."/>
 
                             <ListBox x:Name="DeviceList"
                                      Background="Transparent" BorderThickness="0"
-                                     Foreground="{StaticResource GreenBrush}"
-                                     MinHeight="90" MaxHeight="240"
+                                     Foreground="{DynamicResource TextBrush}"
+                                     MinHeight="90" MaxHeight="260"
                                      ItemContainerStyle="{StaticResource DeviceItem}"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      SelectionChanged="DeviceList_SelectionChanged">
@@ -61,26 +103,24 @@
                                         <DockPanel LastChildFill="True">
                                             <TextBlock DockPanel.Dock="Right"
                                                        Text="{Binding Status}"
-                                                       Foreground="{StaticResource MutedBrush}"
+                                                       Foreground="{DynamicResource MutedBrush}"
                                                        VerticalAlignment="Center" Margin="12,0,0,0"/>
-                                            <TextBlock Text="{Binding Name}" FontWeight="Bold"
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <TextBlock x:Name="BtMessage" Style="{StaticResource Dim}" Margin="2,2,0,0"/>
+                            <TextBlock x:Name="BtMessage" Style="{StaticResource Dim}" Margin="2,4,0,0"/>
 
-                            <!-- One button that connects or disconnects -->
-                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                                <Ellipse x:Name="LightBt" Width="18" Height="18" Margin="0,0,14,8"
-                                         Fill="{StaticResource LedOffBrush}"
-                                         Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock x:Name="BtStatusLine" Style="{StaticResource Label}"
-                                           VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
+                                <Ellipse x:Name="LightBt" Width="12" Height="12" Margin="0,0,10,0"
+                                         Fill="{DynamicResource LedOffBrush}"
+                                         Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1.2"/>
+                                <TextBlock x:Name="BtStatusLine" Style="{StaticResource Label}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <Button x:Name="BtToggle" Content="[ CONNECT ]" HorizontalAlignment="Stretch"
+                            <Button x:Name="BtToggle" Content="Connect" HorizontalAlignment="Stretch"
                                     Style="{StaticResource RetroButton}" Click="BtToggle_Click"/>
                         </StackPanel>
                     </Border>
@@ -89,24 +129,24 @@
                 <!-- ================= WI-FI TAB ================= -->
                 <StackPanel x:Name="PageWifi" Visibility="Collapsed">
 
-                    <!-- [1] Connection and status lights -->
+                    <!-- Wi-Fi Link & Status -->
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
-                            <TextBlock Text="[1] WI-FI LINK" Style="{StaticResource Heading}" Margin="0,0,0,6"/>
-                            <TextBlock Style="{StaticResource Body}" Margin="0,0,0,12"
-                                       Text="PRESS START, THEN ON THE PHONE TAP FIND PC AND ENTER THE PAIRING CODE BELOW."/>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock Text="Wi-Fi Audio &amp; Control Link" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Dim}" Margin="0,0,0,12"
+                                       Text="Keep receiving on, then tap Find PC on your Android device and enter the 6-digit pairing code."/>
 
-                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
-                                    BorderThickness="2" Padding="12,8">
-                                <TextBlock x:Name="AddressText" FontSize="16" Foreground="{StaticResource GreenBrush}"
-                                           TextWrapping="Wrap"/>
+                            <Border Style="{StaticResource InsetBox}">
+                                <TextBlock x:Name="AddressText" FontFamily="Consolas" FontSize="15" FontWeight="Bold"
+                                           Foreground="{DynamicResource GreenBrush}" TextWrapping="Wrap"/>
                             </Border>
 
-                            <!-- Status lights: lit when a paired phone is connected over Wi-Fi -->
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="140"/>
+                                    <ColumnDefinition Width="136"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
@@ -117,82 +157,78 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <Ellipse x:Name="LightListen" Grid.Row="0" Width="18" Height="18" Margin="0,0,14,12"
-                                         Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="RECEIVER" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailListen" Grid.Row="0" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,12"/>
+                                <Ellipse x:Name="LightListen" Grid.Row="0" Width="12" Height="12" Margin="0,3,12,11"
+                                         Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Receiver" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="DetailListen" Grid.Row="0" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
 
-                                <Ellipse x:Name="LightAudio" Grid.Row="1" Width="18" Height="18" Margin="0,0,14,12"
-                                         Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="PHONE AUDIO" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailAudio" Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,12"/>
+                                <Ellipse x:Name="LightAudio" Grid.Row="1" Width="12" Height="12" Margin="0,3,12,11"
+                                         Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="Phone Audio" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="DetailAudio" Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
 
-                                <Ellipse x:Name="LightMic" Grid.Row="2" Width="18" Height="18" Margin="0,0,14,12"
-                                         Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="MICROPHONE" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailMic" Grid.Row="2" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,12"/>
+                                <Ellipse x:Name="LightMic" Grid.Row="2" Width="12" Height="12" Margin="0,3,12,11"
+                                         Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Microphone" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="DetailMic" Grid.Row="2" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
 
-                                <Ellipse x:Name="LightPcAudio" Grid.Row="3" Width="18" Height="18" Margin="0,0,14,12"
-                                         Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock Grid.Row="3" Grid.Column="1" Text="PC > PHONE" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailPcAudio" Grid.Row="3" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,12"/>
+                                <Ellipse x:Name="LightPcAudio" Grid.Row="3" Width="12" Height="12" Margin="0,3,12,11"
+                                         Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="PC → Phone" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="DetailPcAudio" Grid.Row="3" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
 
-                                <Ellipse x:Name="LightMixer" Grid.Row="4" Width="18" Height="18" Margin="0,0,14,4"
-                                         Fill="{StaticResource LedOffBrush}" Stroke="{StaticResource GreenDimBrush}" StrokeThickness="2"/>
-                                <TextBlock Grid.Row="4" Grid.Column="1" Text="VOLUME MIXER" Style="{StaticResource Label}" VerticalAlignment="Top"/>
+                                <Ellipse x:Name="LightMixer" Grid.Row="4" Width="12" Height="12" Margin="0,3,12,4"
+                                         Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Volume Mixer" Style="{StaticResource Label}" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="DetailMixer" Grid.Row="4" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,4"/>
                             </Grid>
 
-                            <c:LedMeter x:Name="LevelBar" Margin="0,14,0,8" Height="20"/>
-                            <TextBlock x:Name="WifiStatus" Style="{StaticResource Label}" Margin="0,0,0,14"/>
+                            <c:LedMeter x:Name="LevelBar" Margin="0,12,0,8" Height="16"/>
+                            <TextBlock x:Name="WifiStatus" Style="{StaticResource Dim}" Margin="0,0,0,12"/>
 
                             <DockPanel Margin="0,0,0,12">
-                                <TextBlock Text="VOLUME" DockPanel.Dock="Left" Style="{StaticResource Label}"
+                                <TextBlock Text="Volume" DockPanel.Dock="Left" Style="{StaticResource Label}"
                                            VerticalAlignment="Center" Margin="0,0,14,0"/>
-                                <TextBlock x:Name="VolumePercentText" Text="80%" DockPanel.Dock="Right" Style="{StaticResource Label}"
-                                           VerticalAlignment="Center" Margin="12,0,0,0" Width="40" TextAlignment="Right"/>
+                                <TextBlock x:Name="VolumePercentText" Text="80%" DockPanel.Dock="Right" FontFamily="Consolas"
+                                           Style="{StaticResource Label}" VerticalAlignment="Center" Margin="12,0,0,0" Width="40" TextAlignment="Right"/>
                                 <Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="0.8"
-                                        Style="{StaticResource RetroSlider}"
-                                        VerticalAlignment="Center" ValueChanged="Volume_Changed"/>
+                                        Style="{StaticResource RetroSlider}" VerticalAlignment="Center" ValueChanged="Volume_Changed"/>
                             </DockPanel>
 
-                            <Button x:Name="WifiBtn" Content="[ START RECEIVING ]" HorizontalAlignment="Stretch"
+                            <Button x:Name="WifiBtn" Content="Start Receiving" HorizontalAlignment="Stretch"
                                     Style="{StaticResource RetroButton}" Click="WifiToggle_Click"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- [2] Pairing code -->
+                    <!-- Pairing Code -->
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
-                            <TextBlock Text="[2] PAIRING CODE" Style="{StaticResource Heading}" Margin="0,0,0,6"/>
-                            <TextBlock Style="{StaticResource Body}" Margin="0,0,0,12"
-                                       Text="ONLY PAIRED PHONES CAN CONNECT. TYPE THIS CODE IN THE PHONE APP AND TAP PAIR. IT WORKS ONCE."/>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button x:Name="NewCodeBtn" DockPanel.Dock="Right" Content="New Code"
+                                        Style="{StaticResource GhostButton}" Click="NewCode_Click"/>
+                                <TextBlock Text="Trusted Pairing Code" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Dim}" Margin="0,0,0,12"
+                                       Text="Only paired devices can connect. Enter this single-use code on your Android app and tap Pair."/>
 
-                            <Border Background="Black" BorderBrush="{StaticResource AmberBrush}"
-                                    BorderThickness="2" Padding="12,10">
-                                <TextBlock x:Name="CodeText" Text="--- ---" FontSize="40" FontWeight="Bold"
-                                           Foreground="{StaticResource AmberBrush}" HorizontalAlignment="Center"/>
+                            <Border Style="{StaticResource InsetBox}" BorderBrush="{DynamicResource AmberBrush}">
+                                <TextBlock x:Name="CodeText" Text="--- ---" FontFamily="Consolas" FontSize="34" FontWeight="Bold"
+                                           Foreground="{DynamicResource AmberBrush}" HorizontalAlignment="Center"/>
                             </Border>
-                            <TextBlock x:Name="CodeInfoText" Style="{StaticResource Label}" Margin="0,10,0,4"
-                                       TextWrapping="Wrap"/>
-                            <TextBlock x:Name="PairMessage" Foreground="{StaticResource AmberBrush}" FontWeight="Bold"
-                                       TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="CodeInfoText" Style="{StaticResource Dim}" Margin="0,10,0,4" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PairMessage" Foreground="{DynamicResource AmberBrush}" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-                            <Button x:Name="NewCodeBtn" Content="[ NEW CODE ]" HorizontalAlignment="Left"
-                                    Style="{StaticResource RetroButton}" Click="NewCode_Click"/>
-
-                            <TextBlock Text="PAIRED PHONES" Style="{StaticResource Label}" Margin="0,10,0,8"/>
-                            <TextBlock x:Name="PairedEmpty" Text="NONE YET" Style="{StaticResource Dim}"/>
+                            <TextBlock Text="Paired Devices" Style="{StaticResource Label}" Margin="0,8,0,8"/>
+                            <TextBlock x:Name="PairedEmpty" Text="No devices paired yet" Style="{StaticResource Dim}"/>
                             <ItemsControl x:Name="PairedList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel Margin="0,0,0,6">
-                                            <Button DockPanel.Dock="Right" Content="[ FORGET ]"
-                                                    Style="{StaticResource GhostButton}"
-                                                    Tag="{Binding Id}" Click="Forget_Click"/>
-                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource GreenBrush}"
-                                                       FontWeight="Bold" VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis"/>
+                                            <Button DockPanel.Dock="Right" Content="Forget"
+                                                    Style="{StaticResource GhostButton}" Tag="{Binding Id}" Click="Forget_Click"/>
+                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -200,193 +236,209 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- [3] Phone microphone -->
+                    <!-- Phone Microphone -->
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
-                                <Button DockPanel.Dock="Right" Content="[ REFRESH ]"
+                                <Button DockPanel.Dock="Right" Content="Refresh"
                                         Style="{StaticResource GhostButton}" Click="RefreshOutputs_Click"/>
-                                <TextBlock Text="[3] PHONE MICROPHONE" Style="{StaticResource Heading}"
-                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="Phone Microphone Output" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <TextBlock Style="{StaticResource Body}" Margin="0,0,0,12"
-                                       Text="THE PHONE MICROPHONE GOES INTO THE OUTPUT DEVICE PICKED BELOW. A VIRTUAL CABLE TURNS THAT INTO A REAL MICROPHONE FOR DISCORD, ZOOM, OBS AND MORE."/>
+                            <TextBlock Style="{StaticResource Dim}" Margin="0,0,0,12"
+                                       Text="Routes your phone's mic into the selected output device (pick VB-CABLE Input to use it in Discord, OBS, or Zoom)."/>
 
-                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
-                                    BorderThickness="2" Padding="12,10" Margin="0,0,0,14">
+                            <Border Style="{StaticResource InsetBox}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <TextBlock x:Name="CableStatus" Style="{StaticResource Label}" TextWrapping="Wrap"/>
-                                    <Button x:Name="CableBtn" Content="[ INSTALL VIRTUAL MIC ]"
-                                            Style="{StaticResource RetroButton}"
-                                            HorizontalAlignment="Left" Margin="0,12,0,4"
+                                    <Button x:Name="CableBtn" Content="Install Virtual Mic (VB-CABLE)"
+                                            Style="{StaticResource RetroButton}" HorizontalAlignment="Left" Margin="0,10,0,4"
                                             Visibility="Collapsed" Click="InstallCable_Click"/>
-                                    <TextBlock Style="{StaticResource Dim}" Margin="0,8,0,0"
-                                               Text="THE VIRTUAL CABLE IS VB-CABLE BY VB-AUDIO SOFTWARE (VB-CABLE.COM). IT IS DONATIONWARE: CONTRIBUTIONS ARE WELCOME. IT IS DOWNLOADED FROM VB-AUDIO.COM WHEN YOU PRESS THE BUTTON."/>
+                                    <TextBlock Style="{StaticResource Dim}" Margin="0,6,0,0"
+                                               Text="VB-CABLE by VB-Audio Software (vb-cable.com) is donationware downloaded from vb-audio.com when installed."/>
                                 </StackPanel>
                             </Border>
 
                             <ListBox x:Name="MicDeviceList"
                                      Background="Transparent" BorderThickness="0"
-                                     Foreground="{StaticResource GreenBrush}"
+                                     Foreground="{DynamicResource TextBrush}"
                                      MinHeight="60" MaxHeight="200"
                                      ItemContainerStyle="{StaticResource DeviceItem}"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      SelectionChanged="MicDevice_Changed">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <c:LedMeter x:Name="MicLevelBar" Margin="0,8,0,8" Height="20"/>
-                            <TextBlock x:Name="MicStatus" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                            <c:LedMeter x:Name="MicLevelBar" Margin="0,8,0,6" Height="16"/>
+                            <TextBlock x:Name="MicStatus" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= DESIGN STUDIO & SETTINGS TAB ================= -->
+                <StackPanel x:Name="PageSettings" Visibility="Collapsed">
+
+                    <!-- LIVE DESIGN STUDIO CARD WITH PREVIEW BEFORE APPLY! -->
+                    <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="ResetPreviewBtn" Content="Reset"
+                                            Style="{StaticResource GhostButton}" Click="ResetDesignPreview_Click"/>
+                                    <Button x:Name="ApplyDesignBtn" Content="Apply Design"
+                                            Style="{StaticResource RetroButton}" Margin="4,0,0,0" Click="ApplyDesign_Click"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Design Studio" Style="{StaticResource Heading}"/>
+                                    <TextBlock x:Name="PreviewStatusText" Text="Previewing: Liquid Glass Studio · Frosted Glacier"
+                                               Style="{StaticResource Label}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <!-- Live Vector Miniature Preview Canvas -->
+                            <c:DesignPreviewControl x:Name="DesignPreview" Height="204" Margin="0,4,0,14"/>
+
+                            <TextBlock Text="1. Choose Design Layout (8 Modern Designs)" Style="{StaticResource Label}" Margin="0,2,0,8"/>
+                            <WrapPanel x:Name="DesignPresetsPanel" Margin="0,0,0,12"/>
+
+                            <TextBlock x:Name="SignatureColorsLabel" Text="2. Curated Colors for This Design" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+                            <WrapPanel x:Name="DesignColorsPanel" Margin="0,0,0,10"/>
+
+                            <TextBlock Text="All 14 Color Palettes (Dark &amp; Frosted Light)" Style="{StaticResource Dim}" Margin="0,0,0,6"/>
+                            <WrapPanel x:Name="ThemeSwatchesPanel" Margin="0,0,0,12"/>
+
+                            <TextBlock Text="3. Liquid Glass Material" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <RadioButton x:Name="GlassAccentRadio" Content="Here &amp; There" GroupName="glassMode"
+                                             Style="{StaticResource TabButton}" Click="GlassMode_Click"/>
+                                <RadioButton x:Name="GlassFullRadio" Content="Full Glass" GroupName="glassMode"
+                                             Style="{StaticResource TabButton}" Click="GlassMode_Click"/>
+                                <RadioButton x:Name="GlassMatteRadio" Content="Solid Matte" GroupName="glassMode"
+                                             Style="{StaticResource TabButton}" Click="GlassMode_Click"/>
+                            </StackPanel>
+
+                            <WrapPanel>
+                                <CheckBox x:Name="OledBlackCheck" Style="{StaticResource SettingCheck}"
+                                          Margin="0,0,22,4" Click="Appearance_Click">
+                                    <TextBlock Text="OLED Pure Black" FontWeight="SemiBold"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ScanlinesCheck" Style="{StaticResource SettingCheck}"
+                                          Margin="0,0,0,4" Click="Appearance_Click">
+                                    <TextBlock Text="CRT Scanlines" FontWeight="SemiBold"/>
+                                </CheckBox>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
 
-                </StackPanel>
-
-                <!-- ================= SETTINGS TAB ================= -->
-                <StackPanel x:Name="PageSettings" Visibility="Collapsed">
+                    <!-- GENERAL & SYSTEM SETTINGS -->
                     <Border Style="{StaticResource Panel}">
                         <StackPanel>
-                            <TextBlock Text="[1] SETTINGS" Style="{StaticResource Heading}" Margin="0,0,0,16"/>
+                            <TextBlock Text="System &amp; Audio Settings" Style="{StaticResource Heading}" Margin="0,0,0,14"/>
 
-                            <CheckBox x:Name="CloseToTrayCheck" Style="{StaticResource SettingCheck}"
-                                      Click="Settings_Click">
+                            <CheckBox x:Name="CloseToTrayCheck" Style="{StaticResource SettingCheck}" Click="Settings_Click">
                                 <StackPanel>
-                                    <TextBlock Text="CLOSING THE WINDOW MINIMIZES IT TO THE TRAY"
-                                               FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Minimize to system tray on close" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     <TextBlock Style="{StaticResource Dim}" Margin="0,2,0,0"
-                                               Text="AUDIO HUB KEEPS RUNNING. TO QUIT, RIGHT-CLICK ITS TRAY ICON AND CHOOSE EXIT."/>
+                                               Text="Audio Hub keeps running quietly in the background. Right-click its tray icon and pick Exit to quit."/>
                                 </StackPanel>
                             </CheckBox>
 
-                            <CheckBox x:Name="AutoStartCheck" Style="{StaticResource SettingCheck}"
-                                      Click="Settings_Click">
+                            <CheckBox x:Name="AutoStartCheck" Style="{StaticResource SettingCheck}" Click="Settings_Click">
                                 <StackPanel>
-                                    <TextBlock Text="START RECEIVING AUTOMATICALLY"
-                                               FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Start receiving automatically" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     <TextBlock Style="{StaticResource Dim}" Margin="0,2,0,0"
-                                               Text="PHONES CAN FIND THIS PC AS SOON AS AUDIO HUB OPENS."/>
+                                               Text="Phones can discover and connect to this PC as soon as Audio Hub opens."/>
                                 </StackPanel>
                             </CheckBox>
 
-                            <CheckBox x:Name="StartWithWindowsCheck" Style="{StaticResource SettingCheck}"
-                                      Click="Settings_Click">
+                            <CheckBox x:Name="StartWithWindowsCheck" Style="{StaticResource SettingCheck}" Click="Settings_Click">
                                 <StackPanel>
-                                    <TextBlock Text="START WITH WINDOWS"
-                                               FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Start with Windows" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     <TextBlock Style="{StaticResource Dim}" Margin="0,2,0,0"
-                                               Text="AUDIO HUB STARTS HIDDEN IN THE TRAY WHEN YOU SIGN IN."/>
+                                               Text="Starts hidden in the tray automatically when you sign in."/>
                                 </StackPanel>
                             </CheckBox>
 
-                            <CheckBox x:Name="AllowRemotePowerCheck" Style="{StaticResource SettingCheck}"
-                                      Click="Settings_Click">
+                            <CheckBox x:Name="AllowRemotePowerCheck" Style="{StaticResource SettingCheck}" Click="Settings_Click">
                                 <StackPanel>
-                                    <TextBlock Text="ALLOW REMOTE PC POWER CONTROL"
-                                               FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Allow remote PC power controls" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     <TextBlock Style="{StaticResource Dim}" Margin="0,2,0,0"
-                                               Text="LETS PAIRED PHONES LOCK, SLEEP, OR SHUT DOWN THIS PC FROM THE REMOTE TAB."/>
+                                               Text="Lets paired phones Lock, Sleep, Restart, or Shut Down this PC from the Power tab."/>
                                 </StackPanel>
                             </CheckBox>
 
-                            <TextBlock Text="COLOR THEME &amp; APPEARANCE" Style="{StaticResource Label}" Margin="0,6,0,8"/>
-                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
-                                    BorderThickness="2" Padding="12,10" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <WrapPanel x:Name="ThemeSwatchesPanel" Margin="0,0,0,8"/>
-                                    <CheckBox x:Name="OledBlackCheck" Style="{StaticResource SettingCheck}"
-                                              Margin="0,4,0,8" Click="Appearance_Click">
-                                        <TextBlock Text="OLED PURE BLACK BACKGROUND" FontWeight="Bold"/>
-                                    </CheckBox>
-                                    <CheckBox x:Name="ScanlinesCheck" Style="{StaticResource SettingCheck}"
-                                              Margin="0,0,0,0" Click="Appearance_Click">
-                                        <TextBlock Text="CRT SCANLINE OVERLAY" FontWeight="Bold"/>
-                                    </CheckBox>
-                                </StackPanel>
-                            </Border>
-
-                            <TextBlock Text="WI-FI AUDIO LATENCY MODE" Style="{StaticResource Label}" Margin="0,6,0,8"/>
+                            <TextBlock Text="Wi-Fi Audio Latency Profile" Style="{StaticResource Label}" Margin="0,4,0,8"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <RadioButton x:Name="LatencyLowRadio" Content="[ LOW ]" GroupName="latency"
+                                <RadioButton x:Name="LatencyLowRadio" Content="Low" GroupName="latency"
                                              Style="{StaticResource TabButton}" Click="Latency_Click"/>
-                                <RadioButton x:Name="LatencyBalancedRadio" Content="[ BALANCED ]" GroupName="latency"
+                                <RadioButton x:Name="LatencyBalancedRadio" Content="Balanced" GroupName="latency"
                                              Style="{StaticResource TabButton}" Click="Latency_Click"/>
-                                <RadioButton x:Name="LatencyStableRadio" Content="[ STABLE ]" GroupName="latency"
+                                <RadioButton x:Name="LatencyStableRadio" Content="Stable" GroupName="latency"
                                              Style="{StaticResource TabButton}" Click="Latency_Click"/>
                             </StackPanel>
                             <TextBlock Style="{StaticResource Dim}" Margin="0,0,0,14"
-                                       Text="LOW FAVORS MINIMAL DELAY ON STRONG 5 GHZ WI-FI; STABLE PREVENTS DROPOUTS ON BUSY NETWORKS. APPLIES TO NEW STREAMS."/>
+                                       Text="Low favors minimal delay on strong 5 GHz Wi-Fi; Stable prevents dropouts on busy networks."/>
 
-                            <TextBlock Text="WINDOWS FIREWALL EXCEPTION" Style="{StaticResource Label}" Margin="0,6,0,8"/>
-                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
-                                    BorderThickness="2" Padding="12,10" Margin="0,0,0,12">
+                            <TextBlock Text="Windows Firewall" Style="{StaticResource Label}" Margin="0,4,0,8"/>
+                            <Border Style="{StaticResource InsetBox}" Margin="0,0,0,14">
                                 <StackPanel>
                                     <TextBlock x:Name="FirewallStatusText" Style="{StaticResource Label}" TextWrapping="Wrap"
-                                               Text="CHECKING FIREWALL RULES…"/>
+                                               Text="Checking firewall rules…"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                        <Button x:Name="FirewallAddBtn" Content="[ ADD FIREWALL EXCEPTION ]"
-                                                Style="{StaticResource RetroButton}" Margin="0,0,10,0"
-                                                Click="FirewallAdd_Click"/>
-                                        <Button x:Name="FirewallRemoveBtn" Content="[ REMOVE ]"
-                                                Style="{StaticResource GhostButton}" Visibility="Collapsed"
-                                                Click="FirewallRemove_Click"/>
+                                        <Button x:Name="FirewallAddBtn" Content="Allow Firewall Ports"
+                                                Style="{StaticResource RetroButton}" Margin="0,0,8,0" Click="FirewallAdd_Click"/>
+                                        <Button x:Name="FirewallRemoveBtn" Content="Remove"
+                                                Style="{StaticResource GhostButton}" Visibility="Collapsed" Click="FirewallRemove_Click"/>
                                     </StackPanel>
-                                    <TextBlock Style="{StaticResource Dim}" Margin="0,8,0,0"
-                                               Text="AUTOMATICALLY ALLOWS TCP 5530/5532 AND UDP 5531 IN WINDOWS FIREWALL (ASKS FOR ADMIN PERMISSION ONCE)."/>
+                                    <TextBlock Style="{StaticResource Dim}" Margin="0,6,0,0"
+                                               Text="Opens TCP 5530/5532 and UDP 5531 on private networks (prompts admin once)."/>
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock Text="DISCORD INTEGRATION (VOICE ROSTER &amp; STREAM KEY)" Style="{StaticResource Label}" Margin="0,6,0,8"/>
-                            <Border Background="Black" BorderBrush="{StaticResource GreenDimBrush}"
-                                    BorderThickness="2" Padding="12,10" Margin="0,0,0,12">
+                            <TextBlock Text="Discord Integration (Voice Roster &amp; Go Live)" Style="{StaticResource Label}" Margin="0,4,0,8"/>
+                            <Border Style="{StaticResource InsetBox}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <TextBlock x:Name="DiscordRpcStatusText" Style="{StaticResource Label}" TextWrapping="Wrap"
-                                               Text="HOTKEY MODE (MUTE/DEAFEN/STREAM WORK IMMEDIATELY)"/>
+                                               Text="Hotkey mode (Mute / Deafen / Go Live work immediately)"/>
                                     <TextBlock Style="{StaticResource Dim}" Margin="0,4,0,8"
-                                               Text="OPTIONAL: FOR LIVE VOICE CHANNEL MEMBERS &amp; JOIN ALERTS, CREATE A FREE APP AT DISCORD.COM/DEVELOPERS/APPLICATIONS (REDIRECT URI: HTTP://127.0.0.1) AND PASTE ITS CLIENT ID + SECRET BELOW."/>
+                                               Text="Optional: for live voice channel roster &amp; join alerts, create a free app at discord.com/developers/applications (Redirect URI: http://127.0.0.1) and paste credentials below."/>
 
-                                    <TextBlock Text="DISCORD CLIENT ID" Style="{StaticResource Dim}" Margin="0,4,0,2"/>
-                                    <TextBox x:Name="DiscordClientIdBox" Background="#070B10" Foreground="{StaticResource GreenBrush}"
-                                             BorderBrush="{StaticResource GreenDimBrush}" BorderThickness="1" Padding="6,4" FontFamily="Consolas"/>
+                                    <TextBlock Text="Discord Client ID" Style="{StaticResource Dim}" Margin="0,4,0,3"/>
+                                    <TextBox x:Name="DiscordClientIdBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>
 
-                                    <TextBlock Text="DISCORD CLIENT SECRET" Style="{StaticResource Dim}" Margin="0,8,0,2"/>
-                                    <TextBox x:Name="DiscordClientSecretBox" Background="#070B10" Foreground="{StaticResource GreenBrush}"
-                                             BorderBrush="{StaticResource GreenDimBrush}" BorderThickness="1" Padding="6,4" FontFamily="Consolas"/>
+                                    <TextBlock Text="Discord Client Secret" Style="{StaticResource Dim}" Margin="0,8,0,3"/>
+                                    <TextBox x:Name="DiscordClientSecretBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>
 
-                                    <TextBlock Text="GO LIVE / STREAM HOTKEY (BIND SAME KEY IN DISCORD KEYBINDS)" Style="{StaticResource Dim}" Margin="0,8,0,2"/>
-                                    <TextBox x:Name="DiscordStreamKeyBox" Background="#070B10" Foreground="{StaticResource GreenBrush}"
-                                             BorderBrush="{StaticResource GreenDimBrush}" BorderThickness="1" Padding="6,4" FontFamily="Consolas"/>
+                                    <TextBlock Text="Go Live Hotkey (match Discord Keybinds)" Style="{StaticResource Dim}" Margin="0,8,0,3"/>
+                                    <TextBox x:Name="DiscordStreamKeyBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                        <Button x:Name="DiscordSaveConnectBtn" Content="[ SAVE &amp; CONNECT DISCORD ]"
-                                                Style="{StaticResource RetroButton}" Margin="0,0,10,0"
-                                                Click="DiscordSaveConnect_Click"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button x:Name="DiscordSaveConnectBtn" Content="Save &amp; Connect Discord"
+                                                Style="{StaticResource RetroButton}" Click="DiscordSaveConnect_Click"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
 
-                            <TextBlock x:Name="SettingsMessage" Foreground="{StaticResource RedBrush}"
-                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
-
-                            <TextBlock Style="{StaticResource Dim}"
-                                       Text="FIREWALL: ALLOW AUDIO HUB ON PRIVATE NETWORKS. IT USES TCP 5530 (AUDIO, MICROPHONE), TCP 5532 (MIXER, PAIRING) AND UDP 5531 (FINDING THE PC)."/>
+                            <TextBlock x:Name="SettingsMessage" Foreground="{DynamicResource RedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
-
             </Grid>
         </ScrollViewer>
 
-        <!-- CRT scanlines on top of everything; cached as bitmap so WPF never re-rasterizes it -->
-        <Rectangle x:Name="ScanlinesOverlay" Grid.RowSpan="2" IsHitTestVisible="False" CacheMode="BitmapCache">
+        <!-- Optional CRT scanlines overlay (cached bitmap, zero idle CPU) -->
+        <Rectangle x:Name="ScanlinesOverlay" Grid.ColumnSpan="2" Grid.RowSpan="2" IsHitTestVisible="False" CacheMode="BitmapCache" Visibility="Collapsed">
             <Rectangle.Fill>
                 <DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute"
                               Viewbox="0,0,4,4" ViewboxUnits="Absolute">
                     <DrawingBrush.Drawing>
-                        <GeometryDrawing Brush="#1F000000">
+                        <GeometryDrawing Brush="#18000000">
                             <GeometryDrawing.Geometry>
                                 <RectangleGeometry Rect="0,3,4,1"/>
                             </GeometryDrawing.Geometry>

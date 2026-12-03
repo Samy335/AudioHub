@@ -2,7 +2,9 @@ package com.audiohub.phone
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
@@ -18,220 +20,369 @@ import android.widget.SeekBar
 import android.widget.TextView
 
 /**
- * Rich customizable theme engine: 10 curated palettes, optional custom accent color override,
- * OLED pure black mode, corner style (Sharp / Rounded / Pill), button style (Outline / Soft Fill / Neon),
- * themed SeekBars + LED meters, and selectable tab/button animations.
+ * Full Modern Design System for Audio Hub Android (zero third-party libraries):
+ * - 8 selectable design layouts (Floating Glass Dock, Bento Command Deck, Pro Mixer Console,
+ *   Zen Spatial Split, Studio Hardware, Obsidian Glass, Midnight Acoustic, Neo-Cyber Modern)
+ * - 14 curated dark & frosted-light color palettes (plus 4 signature palettes per design)
+ * - 3 Liquid Glass material levels ("accent" Here & There, "full" Full Glass, "matte" Solid Matte)
  */
 data class RetroPalette(
     val id: String,
     val displayName: String,
     val bg: Int,
     val panel: Int,
+    val surface2: Int,
     val accent: Int,
     val accentDim: Int,
     val secondary: Int,
     val danger: Int,
     val text: Int,
     val muted: Int,
-    val ledOff: Int
+    val ledOff: Int,
+    val isLight: Boolean = false
+) {
+    val onAccent: Int
+        get() {
+            val lum = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255.0
+            return if (lum > 0.56) Color.parseColor("#080B10") else Color.WHITE
+        }
+}
+
+data class DesignPreset(
+    val id: String,
+    val name: String,
+    val tagline: String,
+    val bottomDock: Boolean,         // true = floating Liquid Glass bottom dock, false = sleek top glass bar
+    val showMiniPlayer: Boolean,     // true = sticky glass Now-Playing pill above dock
+    val cardRadiusDp: Float,
+    val buttonRadiusDp: Float,
+    val defaultGlass: String,        // "accent", "full", "matte"
+    val defaultPaletteId: String,
+    val signaturePalettes: List<String>,
+    val useMonoFont: Boolean = false
 )
 
 data class AccentChoice(val id: String, val label: String, val color: Int)
 
+data class TimelineStylePreset(
+    val id: String,
+    val name: String,
+    val shortLabel: String,
+    val isCharacter: Boolean
+)
+
 data class UiAppearance(
+    val design: DesignPreset,
     val palette: RetroPalette,
+    val glassMode: String,       // "accent", "full", "matte"
     val cornerRadiusDp: Float,
-    val buttonStyle: String, // "outline", "tinted", "neon"
+    val buttonStyle: String,     // "outline", "tinted", "neon"
     val compact: Boolean,
-    val animateButtons: Boolean
+    val animateButtons: Boolean,
+    val timelineStyle: String = "pacman",
+    val timelineCustomChar: String = "⚡",
+    val timelineCustomTrail: String = "dots"
 )
 
 object RetroTheme {
     val palettes = listOf(
+        // 10 Modern Dark & Glassy Palettes (P1 - P10)
         RetroPalette(
-            id = "matrix",
-            displayName = "MATRIX GREEN",
-            bg = Color.parseColor("#070B10"),
-            panel = Color.parseColor("#0E1520"),
-            accent = Color.parseColor("#3DFF7F"),
-            accentDim = Color.parseColor("#0F5A2B"),
-            secondary = Color.parseColor("#FFB000"),
-            danger = Color.parseColor("#FF4D4D"),
-            text = Color.parseColor("#CFFFE0"),
-            muted = Color.parseColor("#5F8F70"),
-            ledOff = Color.parseColor("#12301D")
+            id = "glacier", displayName = "FROSTED GLACIER",
+            bg = Color.parseColor("#070B14"), panel = Color.parseColor("#111A2B"), surface2 = Color.parseColor("#1A2740"),
+            accent = Color.parseColor("#38BDF8"), accentDim = Color.parseColor("#164E63"),
+            secondary = Color.parseColor("#7DD3FC"), danger = Color.parseColor("#FB7185"),
+            text = Color.parseColor("#F0F9FF"), muted = Color.parseColor("#8BA6C4"), ledOff = Color.parseColor("#152338")
         ),
         RetroPalette(
-            id = "amber",
-            displayName = "AMBER CRT",
-            bg = Color.parseColor("#0D0904"),
-            panel = Color.parseColor("#1A1208"),
-            accent = Color.parseColor("#FFB000"),
-            accentDim = Color.parseColor("#6B4A00"),
-            secondary = Color.parseColor("#FFE082"),
-            danger = Color.parseColor("#FF5252"),
-            text = Color.parseColor("#FFF0CC"),
-            muted = Color.parseColor("#9E7A38"),
-            ledOff = Color.parseColor("#2E2009")
+            id = "aurora", displayName = "LIQUID AURORA",
+            bg = Color.parseColor("#080B12"), panel = Color.parseColor("#121B24"), surface2 = Color.parseColor("#1A2836"),
+            accent = Color.parseColor("#2DD4BF"), accentDim = Color.parseColor("#115E59"),
+            secondary = Color.parseColor("#A78BFA"), danger = Color.parseColor("#FB7185"),
+            text = Color.parseColor("#ECFEFF"), muted = Color.parseColor("#7FA3B0"), ledOff = Color.parseColor("#13292D")
         ),
         RetroPalette(
-            id = "cyan",
-            displayName = "CYBER CYAN",
-            bg = Color.parseColor("#050A14"),
-            panel = Color.parseColor("#0C1628"),
-            accent = Color.parseColor("#00E5FF"),
-            accentDim = Color.parseColor("#0A4E66"),
-            secondary = Color.parseColor("#B388FF"),
-            danger = Color.parseColor("#FF4081"),
-            text = Color.parseColor("#D6FAFF"),
-            muted = Color.parseColor("#4D8899"),
-            ledOff = Color.parseColor("#0B2633")
+            id = "vermilion", displayName = "GRAPHITE VERMILION",
+            bg = Color.parseColor("#111316"), panel = Color.parseColor("#191C21"), surface2 = Color.parseColor("#232830"),
+            accent = Color.parseColor("#FF5500"), accentDim = Color.parseColor("#7C2D12"),
+            secondary = Color.parseColor("#22C55E"), danger = Color.parseColor("#EF4444"),
+            text = Color.parseColor("#F4F1EA"), muted = Color.parseColor("#8E95A3"), ledOff = Color.parseColor("#23272F")
         ),
         RetroPalette(
-            id = "crimson",
-            displayName = "CRIMSON SYNTH",
-            bg = Color.parseColor("#0F060A"),
-            panel = Color.parseColor("#1C0B13"),
-            accent = Color.parseColor("#FF3D71"),
-            accentDim = Color.parseColor("#6E132D"),
-            secondary = Color.parseColor("#FFB000"),
-            danger = Color.parseColor("#FF1744"),
-            text = Color.parseColor("#FFDCE6"),
-            muted = Color.parseColor("#995266"),
-            ledOff = Color.parseColor("#33101B")
+            id = "champagne", displayName = "CHAMPAGNE GOLD",
+            bg = Color.parseColor("#0F0E0C"), panel = Color.parseColor("#1A1815"), surface2 = Color.parseColor("#26221D"),
+            accent = Color.parseColor("#E5B567"), accentDim = Color.parseColor("#6E5220"),
+            secondary = Color.parseColor("#6EE7B7"), danger = Color.parseColor("#F87171"),
+            text = Color.parseColor("#F6F3EC"), muted = Color.parseColor("#9E9585"), ledOff = Color.parseColor("#26221B")
         ),
         RetroPalette(
-            id = "vapor",
-            displayName = "VAPORWAVE",
-            bg = Color.parseColor("#10071A"),
-            panel = Color.parseColor("#1B0D2B"),
-            accent = Color.parseColor("#FF6EC7"),
-            accentDim = Color.parseColor("#6B1F54"),
-            secondary = Color.parseColor("#00F0FF"),
-            danger = Color.parseColor("#FF4D6D"),
-            text = Color.parseColor("#FFE5F7"),
-            muted = Color.parseColor("#9B6BAA"),
-            ledOff = Color.parseColor("#2B133D")
+            id = "rose", displayName = "PRISM ROSE QUARTZ",
+            bg = Color.parseColor("#100B12"), panel = Color.parseColor("#1B1320"), surface2 = Color.parseColor("#281B30"),
+            accent = Color.parseColor("#FB7185"), accentDim = Color.parseColor("#7A1E36"),
+            secondary = Color.parseColor("#FDBA74"), danger = Color.parseColor("#F43F5E"),
+            text = Color.parseColor("#FFF1F2"), muted = Color.parseColor("#A78FA8"), ledOff = Color.parseColor("#2B1929")
         ),
         RetroPalette(
-            id = "purple",
-            displayName = "ULTRAVIOLET",
-            bg = Color.parseColor("#0A0714"),
-            panel = Color.parseColor("#140E26"),
-            accent = Color.parseColor("#C084FC"),
-            accentDim = Color.parseColor("#4C1D95"),
-            secondary = Color.parseColor("#38BDF8"),
-            danger = Color.parseColor("#FB7185"),
-            text = Color.parseColor("#EDE9FE"),
-            muted = Color.parseColor("#8B74B5"),
-            ledOff = Color.parseColor("#231640")
+            id = "cobalt", displayName = "ELECTRIC COBALT",
+            bg = Color.parseColor("#070A16"), panel = Color.parseColor("#111936"), surface2 = Color.parseColor("#1B264F"),
+            accent = Color.parseColor("#3B82F6"), accentDim = Color.parseColor("#1D4ED8"),
+            secondary = Color.parseColor("#60A5FA"), danger = Color.parseColor("#F43F5E"),
+            text = Color.parseColor("#EFF6FF"), muted = Color.parseColor("#7D95C4"), ledOff = Color.parseColor("#152040")
         ),
         RetroPalette(
-            id = "solar",
-            displayName = "SOLAR ORANGE",
-            bg = Color.parseColor("#120A05"),
-            panel = Color.parseColor("#1F120A"),
-            accent = Color.parseColor("#FF7A18"),
-            accentDim = Color.parseColor("#6E3208"),
-            secondary = Color.parseColor("#FFD166"),
-            danger = Color.parseColor("#FF3B30"),
-            text = Color.parseColor("#FFE8D6"),
-            muted = Color.parseColor("#A36E4B"),
-            ledOff = Color.parseColor("#331B0B")
+            id = "emerald", displayName = "VELVET EMERALD",
+            bg = Color.parseColor("#06100D"), panel = Color.parseColor("#0E1F1A"), surface2 = Color.parseColor("#152E27"),
+            accent = Color.parseColor("#10B981"), accentDim = Color.parseColor("#065F46"),
+            secondary = Color.parseColor("#A7F3D0"), danger = Color.parseColor("#FB7185"),
+            text = Color.parseColor("#ECFDF5"), muted = Color.parseColor("#6FA392"), ledOff = Color.parseColor("#112922")
         ),
         RetroPalette(
-            id = "mint",
-            displayName = "EMERALD MINT",
-            bg = Color.parseColor("#041010"),
-            panel = Color.parseColor("#091E1E"),
-            accent = Color.parseColor("#2DD4BF"),
-            accentDim = Color.parseColor("#115E59"),
-            secondary = Color.parseColor("#A7F3D0"),
-            danger = Color.parseColor("#FB7185"),
-            text = Color.parseColor("#CCFBF1"),
-            muted = Color.parseColor("#4C8E87"),
-            ledOff = Color.parseColor("#0D2F2D")
+            id = "crimson", displayName = "CRIMSON CARBON",
+            bg = Color.parseColor("#0D0A0C"), panel = Color.parseColor("#191217"), surface2 = Color.parseColor("#261B23"),
+            accent = Color.parseColor("#F43F5E"), accentDim = Color.parseColor("#7F1D32"),
+            secondary = Color.parseColor("#E2E8F0"), danger = Color.parseColor("#FF3B5C"),
+            text = Color.parseColor("#FFF1F2"), muted = Color.parseColor("#9D808C"), ledOff = Color.parseColor("#291620")
         ),
         RetroPalette(
-            id = "cobalt",
-            displayName = "COBALT BLUE",
-            bg = Color.parseColor("#060B17"),
-            panel = Color.parseColor("#0E1830"),
-            accent = Color.parseColor("#4F8BFF"),
-            accentDim = Color.parseColor("#1D3F80"),
-            secondary = Color.parseColor("#60D5FF"),
-            danger = Color.parseColor("#FF5C77"),
-            text = Color.parseColor("#DBEAFE"),
-            muted = Color.parseColor("#5B7AB0"),
-            ledOff = Color.parseColor("#122244")
+            id = "amethyst", displayName = "AMETHYST MIST",
+            bg = Color.parseColor("#0B0814"), panel = Color.parseColor("#161128"), surface2 = Color.parseColor("#221A3D"),
+            accent = Color.parseColor("#C084FC"), accentDim = Color.parseColor("#581C87"),
+            secondary = Color.parseColor("#818CF8"), danger = Color.parseColor("#FB7185"),
+            text = Color.parseColor("#F5F3FF"), muted = Color.parseColor("#9787BA"), ledOff = Color.parseColor("#211738")
         ),
         RetroPalette(
-            id = "mono",
-            displayName = "ICE MONO",
-            bg = Color.parseColor("#08090B"),
-            panel = Color.parseColor("#13161B"),
-            accent = Color.parseColor("#F0F4F8"),
-            accentDim = Color.parseColor("#475569"),
-            secondary = Color.parseColor("#94A3B8"),
-            danger = Color.parseColor("#FF5555"),
-            text = Color.parseColor("#E2E8F0"),
-            muted = Color.parseColor("#64748B"),
-            ledOff = Color.parseColor("#1E242B")
+            id = "oled-ti", displayName = "OLED TITANIUM",
+            bg = Color.parseColor("#000000"), panel = Color.parseColor("#0E1014"), surface2 = Color.parseColor("#191C24"),
+            accent = Color.parseColor("#E5E7EB"), accentDim = Color.parseColor("#4B5563"),
+            secondary = Color.parseColor("#38BDF8"), danger = Color.parseColor("#F87171"),
+            text = Color.parseColor("#FFFFFF"), muted = Color.parseColor("#9CA3AF"), ledOff = Color.parseColor("#181B22")
+        ),
+        // 2 Modern Frosted Light Palettes (P11 - P12)
+        RetroPalette(
+            id = "porcelain", displayName = "PORCELAIN LIGHT",
+            bg = Color.parseColor("#EEF2F8"), panel = Color.parseColor("#FFFFFF"), surface2 = Color.parseColor("#E2E8F0"),
+            accent = Color.parseColor("#2563EB"), accentDim = Color.parseColor("#93C5FD"),
+            secondary = Color.parseColor("#0EA5E9"), danger = Color.parseColor("#DC2626"),
+            text = Color.parseColor("#0F172A"), muted = Color.parseColor("#64748B"), ledOff = Color.parseColor("#CBD5E1"),
+            isLight = true
+        ),
+        RetroPalette(
+            id = "alabaster", displayName = "ALABASTER LIGHT",
+            bg = Color.parseColor("#F5F2EB"), panel = Color.parseColor("#FFFFFF"), surface2 = Color.parseColor("#E7E2D8"),
+            accent = Color.parseColor("#EA580C"), accentDim = Color.parseColor("#FDBA74"),
+            secondary = Color.parseColor("#059669"), danger = Color.parseColor("#DC2626"),
+            text = Color.parseColor("#1C1917"), muted = Color.parseColor("#78716C"), ledOff = Color.parseColor("#D6D1C7"),
+            isLight = true
+        ),
+        // 2 Modernized Signature Classic Palettes
+        RetroPalette(
+            id = "matrix", displayName = "NEO MATRIX",
+            bg = Color.parseColor("#070B10"), panel = Color.parseColor("#0F1722"), surface2 = Color.parseColor("#162232"),
+            accent = Color.parseColor("#3DFF7F"), accentDim = Color.parseColor("#0F5A2B"),
+            secondary = Color.parseColor("#FFB000"), danger = Color.parseColor("#FF4D4D"),
+            text = Color.parseColor("#E6FFF0"), muted = Color.parseColor("#7BA38B"), ledOff = Color.parseColor("#12301D")
+        ),
+        RetroPalette(
+            id = "vapor", displayName = "MODERN VAPORWAVE",
+            bg = Color.parseColor("#10071A"), panel = Color.parseColor("#1B0F2E"), surface2 = Color.parseColor("#291745"),
+            accent = Color.parseColor("#FF6EC7"), accentDim = Color.parseColor("#6B1F54"),
+            secondary = Color.parseColor("#00F0FF"), danger = Color.parseColor("#FF4D6D"),
+            text = Color.parseColor("#FFE5F7"), muted = Color.parseColor("#A37BB5"), ledOff = Color.parseColor("#2B133D")
+        )
+    )
+
+    val designs = listOf(
+        DesignPreset(
+            id = "liquid-studio", name = "Liquid Glass Studio",
+            tagline = "Floating glass dock + sticky mini-player + specular rims",
+            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 16f, buttonRadiusDp = 12f,
+            defaultGlass = "accent", defaultPaletteId = "glacier",
+            signaturePalettes = listOf("glacier", "aurora", "amethyst", "porcelain")
+        ),
+        DesignPreset(
+            id = "bento-deck", name = "Bento Command Deck",
+            tagline = "Sleek top glass pill bar + compact modern Bento cards",
+            bottomDock = false, showMiniPlayer = true, cardRadiusDp = 14f, buttonRadiusDp = 11f,
+            defaultGlass = "accent", defaultPaletteId = "aurora",
+            signaturePalettes = listOf("aurora", "cobalt", "emerald", "porcelain")
+        ),
+        DesignPreset(
+            id = "pro-console", name = "Pro Mixer Console",
+            tagline = "Studio matte console + frosted glass hero & bottom dock",
+            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 12f, buttonRadiusDp = 10f,
+            defaultGlass = "accent", defaultPaletteId = "rose",
+            signaturePalettes = listOf("rose", "crimson", "vermilion", "oled-ti")
+        ),
+        DesignPreset(
+            id = "zen-split", name = "Zen Spatial Split",
+            tagline = "Airy minimalist cards + crystal thin-rim glass capsule dock",
+            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 16f, buttonRadiusDp = 14f,
+            defaultGlass = "accent", defaultPaletteId = "champagne",
+            signaturePalettes = listOf("champagne", "alabaster", "oled-ti", "glacier")
+        ),
+        DesignPreset(
+            id = "studio-hardware", name = "Studio Hardware",
+            tagline = "Precision Braun / TE matte hardware console & tactile pads",
+            bottomDock = true, showMiniPlayer = false, cardRadiusDp = 10f, buttonRadiusDp = 8f,
+            defaultGlass = "matte", defaultPaletteId = "vermilion",
+            signaturePalettes = listOf("vermilion", "oled-ti", "alabaster", "champagne")
+        ),
+        DesignPreset(
+            id = "obsidian-glass", name = "Obsidian Glass",
+            tagline = "Full refractive translucent layers + floating glass dock",
+            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 14f, buttonRadiusDp = 12f,
+            defaultGlass = "full", defaultPaletteId = "cobalt",
+            signaturePalettes = listOf("cobalt", "glacier", "amethyst", "porcelain")
+        ),
+        DesignPreset(
+            id = "midnight-acoustic", name = "Midnight Acoustic",
+            tagline = "Warm Hi-Fi DAC & mastering desk with champagne gold accents",
+            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 12f, buttonRadiusDp = 10f,
+            defaultGlass = "accent", defaultPaletteId = "champagne",
+            signaturePalettes = listOf("champagne", "emerald", "rose", "alabaster")
+        ),
+        DesignPreset(
+            id = "neo-cyber", name = "Neo-Cyber Modern",
+            tagline = "Modernized Audio Hub signature dark neon with sleek cards",
+            bottomDock = false, showMiniPlayer = true, cardRadiusDp = 12f, buttonRadiusDp = 10f,
+            defaultGlass = "accent", defaultPaletteId = "matrix",
+            signaturePalettes = listOf("matrix", "vapor", "aurora", "crimson")
         )
     )
 
     val accentOverrides = listOf(
         AccentChoice("auto", "AUTO", 0),
-        AccentChoice("green", "GREEN", Color.parseColor("#3DFF7F")),
-        AccentChoice("cyan", "CYAN", Color.parseColor("#00E5FF")),
-        AccentChoice("amber", "AMBER", Color.parseColor("#FFB000")),
-        AccentChoice("pink", "PINK", Color.parseColor("#FF6EC7")),
-        AccentChoice("purple", "VIOLET", Color.parseColor("#C084FC")),
-        AccentChoice("orange", "ORANGE", Color.parseColor("#FF7A18")),
-        AccentChoice("blue", "BLUE", Color.parseColor("#4F8BFF")),
-        AccentChoice("red", "RED", Color.parseColor("#FF3D71")),
-        AccentChoice("white", "WHITE", Color.parseColor("#F0F4F8"))
+        AccentChoice("sky", "GLACIER", Color.parseColor("#38BDF8")),
+        AccentChoice("teal", "AURORA", Color.parseColor("#2DD4BF")),
+        AccentChoice("orange", "VERMILION", Color.parseColor("#FF5500")),
+        AccentChoice("gold", "GOLD", Color.parseColor("#E5B567")),
+        AccentChoice("rose", "ROSE", Color.parseColor("#FB7185")),
+        AccentChoice("violet", "VIOLET", Color.parseColor("#C084FC")),
+        AccentChoice("green", "MATRIX", Color.parseColor("#3DFF7F")),
+        AccentChoice("blue", "COBALT", Color.parseColor("#3B82F6")),
+        AccentChoice("white", "TITANIUM", Color.parseColor("#E5E7EB"))
     )
 
-    val cornerIds = arrayOf("sharp", "rounded", "pill")
-    val cornerNames = listOf("SHARP RETRO (0 DP)", "ROUNDED MODERN (8 DP)", "SOFT PILL (14 DP)")
+    val cornerIds = arrayOf("auto", "sharp", "rounded", "pill")
+    val cornerNames = listOf("DESIGN DEFAULT", "SHARP (2 DP)", "ROUNDED (10 DP)", "SOFT PILL (16 DP)")
 
-    val buttonStyleIds = arrayOf("outline", "tinted", "neon")
-    val buttonStyleNames = listOf("CLASSIC OUTLINE", "SOFT TINTED FILL", "NEON GLOW BORDER")
+    val buttonStyleIds = arrayOf("tinted", "outline", "neon")
+    val buttonStyleNames = listOf("MODERN TINTED GLASS", "CLEAN OUTLINE", "LUMINOUS ACCENT RIM")
 
     val animationIds = arrayOf("slide", "fade", "pop", "off")
-    val animationNames = listOf("SLIDE (SMOOTH)", "FADE (CRISP)", "POP (RETRO ZOOM)", "OFF (INSTANT)")
+    val animationNames = listOf("SLIDE (SMOOTH)", "FADE (CRISP)", "POP (ZOOM)", "OFF (INSTANT)")
 
     val deckColIds = arrayOf(0, 2, 3, 4)
     val deckColNames = listOf("AUTO (2 PORTRAIT / 4 LANDSCAPE)", "2 COLUMNS", "3 COLUMNS", "4 COLUMNS")
 
-    fun resolve(store: PcStore): UiAppearance {
-        val base = palettes.firstOrNull { it.id == store.themeId } ?: palettes[0]
-        val overrideChoice = accentOverrides.firstOrNull { it.id == store.accentOverrideId }
+    val timelineStyles = listOf(
+        TimelineStylePreset("pacman", "Pac-Man Arcade", "Pac-Man", true),
+        TimelineStylePreset("ghost", "Arcade Ghost", "Ghost", true),
+        TimelineStylePreset("cat", "Rainbow Cat", "Cat", true),
+        TimelineStylePreset("rocket", "Starlight Rocket", "Rocket", true),
+        TimelineStylePreset("shark", "Wave Shark", "Shark", true),
+        TimelineStylePreset("custom", "Custom Any Character", "Custom", true),
+        TimelineStylePreset("simple", "Simple Clean Pill", "Simple", false),
+        TimelineStylePreset("glass", "Liquid Glass Capsule", "Glass", false),
+        TimelineStylePreset("waveform", "Audio Waveform", "Wave", false),
+        TimelineStylePreset("squiggle", "Living Squiggle", "Squiggle", false)
+    )
+
+    val customCharPresets = listOf("🐱", "🦊", "🐉", "🛸", "🏎️", "🦖", "⚡", "🎵", "👾", "👻", "🐢", "🦈")
+
+    val customTrailOptions = listOf(
+        "dots" to "Glowing Dots",
+        "rainbow" to "Rainbow",
+        "glass" to "Liquid Glass",
+        "simple" to "Simple Line"
+    )
+
+    fun getTimelineStyle(id: String): TimelineStylePreset =
+        timelineStyles.firstOrNull { it.id == id } ?: timelineStyles[0]
+
+    fun getDesign(id: String): DesignPreset = designs.firstOrNull { it.id == id } ?: designs[0]
+
+    fun getPalette(id: String): RetroPalette {
+        val mapped = when (id.lowercase()) {
+            "amber" -> "champagne"
+            "cyan" -> "glacier"
+            "purple" -> "amethyst"
+            "solar" -> "vermilion"
+            "mint" -> "emerald"
+            "mono" -> "oled-ti"
+            else -> id
+        }
+        return palettes.firstOrNull { it.id == mapped } ?: palettes[0]
+    }
+
+    fun resolve(store: PcStore): UiAppearance =
+        resolveCustom(
+            designId = store.designId,
+            themeId = store.themeId,
+            glassMode = store.glassMode,
+            accentOverrideId = store.accentOverrideId,
+            oledBlack = store.oledBlack,
+            cornerStyle = store.cornerStyle,
+            buttonStyle = store.buttonStyle,
+            compactMode = store.compactMode,
+            animationStyle = store.animationStyle,
+            timelineStyle = store.timelineStyle,
+            timelineCustomChar = store.timelineCustomChar,
+            timelineCustomTrail = store.timelineCustomTrail
+        )
+
+    fun resolveCustom(
+        designId: String,
+        themeId: String,
+        glassMode: String,
+        accentOverrideId: String = "auto",
+        oledBlack: Boolean = false,
+        cornerStyle: String = "auto",
+        buttonStyle: String = "tinted",
+        compactMode: Boolean = false,
+        animationStyle: String = "slide",
+        timelineStyle: String = "pacman",
+        timelineCustomChar: String = "⚡",
+        timelineCustomTrail: String = "dots"
+    ): UiAppearance {
+        val design = getDesign(designId)
+        val base = getPalette(themeId)
+        val glass = if (glassMode in listOf("accent", "full", "matte")) glassMode else design.defaultGlass
+        val overrideChoice = accentOverrides.firstOrNull { it.id == accentOverrideId }
         val accent = if (overrideChoice != null && overrideChoice.color != 0) overrideChoice.color else base.accent
-        val accentDim = if (overrideChoice != null && overrideChoice.color != 0) darken(accent, 0.38f) else base.accentDim
-        val bg = if (store.oledBlack) Color.BLACK else base.bg
-        val panel = if (store.oledBlack) Color.parseColor("#090B0E") else base.panel
-        val ledOff = if (store.oledBlack) Color.parseColor("#14181E") else base.ledOff
+        val accentDim = if (overrideChoice != null && overrideChoice.color != 0) darken(accent, 0.42f) else base.accentDim
+
+        val useOled = oledBlack && !base.isLight
+        val bg = if (useOled) Color.BLACK else base.bg
+        val panel = if (useOled) Color.parseColor("#0D1016") else base.panel
+        val surface2 = if (useOled) Color.parseColor("#161B24") else base.surface2
+        val ledOff = if (useOled) Color.parseColor("#171C24") else base.ledOff
 
         val resolved = base.copy(
             bg = bg,
             panel = panel,
+            surface2 = surface2,
             accent = accent,
             accentDim = accentDim,
             ledOff = ledOff
         )
-        val radius = when (store.cornerStyle) {
-            "rounded" -> 8f
-            "pill" -> 14f
-            else -> 0f
+        val radius = when (cornerStyle) {
+            "sharp" -> 2f
+            "rounded" -> 10f
+            "pill" -> 16f
+            else -> design.cardRadiusDp
         }
         return UiAppearance(
+            design = design,
             palette = resolved,
+            glassMode = glass,
             cornerRadiusDp = radius,
-            buttonStyle = store.buttonStyle,
-            compact = store.compactMode,
-            animateButtons = store.animationStyle != "off"
+            buttonStyle = buttonStyle,
+            compact = compactMode,
+            animateButtons = animationStyle != "off",
+            timelineStyle = getTimelineStyle(timelineStyle).id,
+            timelineCustomChar = timelineCustomChar.ifBlank { "⚡" },
+            timelineCustomTrail = if (timelineCustomTrail in listOf("dots", "rainbow", "glass", "simple")) timelineCustomTrail else "dots"
         )
     }
 
@@ -242,34 +393,117 @@ object RetroTheme {
         return Color.rgb(r, g, b)
     }
 
+    fun blend(base: Int, tint: Int, ratio: Float): Int {
+        val r = (Color.red(base) + (Color.red(tint) - Color.red(base)) * ratio).toInt().coerceIn(0, 255)
+        val g = (Color.green(base) + (Color.green(tint) - Color.green(base)) * ratio).toInt().coerceIn(0, 255)
+        val b = (Color.blue(base) + (Color.blue(tint) - Color.blue(base)) * ratio).toInt().coerceIn(0, 255)
+        return Color.rgb(r, g, b)
+    }
+
     fun withAlpha(color: Int, alpha: Int): Int =
         Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
 
-    fun makePanelDrawable(ui: UiAppearance, density: Float): GradientDrawable = GradientDrawable().apply {
-        setColor(ui.palette.panel)
-        setStroke((2 * density).toInt().coerceAtLeast(1), ui.palette.accentDim)
-        cornerRadius = ui.cornerRadiusDp * density
+    /** Subtle ambient aura backdrop behind the entire screen when Liquid Glass is active. */
+    fun makeAmbientBackground(ui: UiAppearance): Drawable {
+        val p = ui.palette
+        if (ui.glassMode == "matte" || p.bg == Color.BLACK) {
+            return GradientDrawable().apply { setColor(p.bg) }
+        }
+        val ratio = if (ui.glassMode == "full") (if (p.isLight) 0.14f else 0.18f) else (if (p.isLight) 0.08f else 0.10f)
+        val topTint = blend(p.bg, p.accent, ratio)
+        val botTint = blend(p.bg, p.secondary, ratio * 0.85f)
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(topTint, p.bg, botTint)
+        )
+    }
+
+    /** Multi-layer refractive Liquid Glass surface with bright top-edge specular sheen & crisp rim. */
+    fun makeLiquidGlassDrawable(ui: UiAppearance, density: Float, radiusDp: Float = ui.cornerRadiusDp, strong: Boolean = false): Drawable {
+        val p = ui.palette
+        val r = radiusDp * density
+        val strokePx = (1.25f * density).toInt().coerceAtLeast(1)
+
+        if (ui.glassMode == "matte") {
+            return GradientDrawable().apply {
+                setColor(p.panel)
+                setStroke(strokePx, if (p.isLight) Color.argb(38, 15, 23, 42) else Color.argb(46, 255, 255, 255))
+                cornerRadius = r
+            }
+        }
+
+        val topFill = if (p.isLight) {
+            withAlpha(Color.WHITE, if (strong) 242 else 224)
+        } else {
+            withAlpha(blend(p.panel, Color.WHITE, if (strong) 0.13f else 0.09f), if (strong) 224 else 206)
+        }
+        val botFill = if (p.isLight) {
+            withAlpha(p.surface2, if (strong) 216 else 196)
+        } else {
+            withAlpha(p.panel, if (strong) 208 else 188)
+        }
+
+        val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topFill, botFill)).apply {
+            cornerRadius = r
+            val rimColor = if (p.isLight) {
+                withAlpha(p.accent, if (strong) 105 else 65)
+            } else {
+                withAlpha(blend(Color.WHITE, p.accent, 0.35f), if (strong) 115 else 78)
+            }
+            setStroke(strokePx, rimColor)
+        }
+
+        // Top-edge specular catch line (signature Apple Liquid Glass refraction!)
+        val spec = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                withAlpha(Color.WHITE, if (p.isLight) 170 else (if (strong) 62 else 38)),
+                Color.TRANSPARENT
+            )
+        ).apply {
+            cornerRadius = r
+        }
+
+        val layers = LayerDrawable(arrayOf(body, spec))
+        layers.setLayerInset(1, strokePx, strokePx, strokePx, (18 * density).toInt())
+        layers.setPadding(0, 0, 0, 0)
+        return layers
+    }
+
+    fun makePanelDrawable(ui: UiAppearance, density: Float): Drawable {
+        if (ui.glassMode == "full") {
+            return makeLiquidGlassDrawable(ui, density, ui.cornerRadiusDp, strong = false)
+        }
+        val p = ui.palette
+        val strokePx = (1.1f * density).toInt().coerceAtLeast(1)
+        return GradientDrawable().apply {
+            setColor(p.panel)
+            setStroke(strokePx, if (p.isLight) Color.argb(34, 15, 23, 42) else Color.argb(42, 255, 255, 255))
+            cornerRadius = ui.cornerRadiusDp * density
+        }
     }
 
     fun makeInputDrawable(ui: UiAppearance, density: Float): GradientDrawable = GradientDrawable().apply {
-        setColor(Color.BLACK)
-        setStroke((2 * density).toInt().coerceAtLeast(1), ui.palette.accentDim)
-        cornerRadius = (ui.cornerRadiusDp * 0.75f) * density
+        val p = ui.palette
+        setColor(if (p.isLight) Color.parseColor("#F8FAFC") else withAlpha(p.bg, 225))
+        setStroke((1.2f * density).toInt().coerceAtLeast(1), if (p.isLight) Color.argb(48, 15, 23, 42) else Color.argb(58, 255, 255, 255))
+        cornerRadius = (ui.cornerRadiusDp * 0.72f) * density
     }
 
     fun makeButtonDrawable(ui: UiAppearance, density: Float): StateListDrawable {
         val p = ui.palette
-        val stroke = ((if (ui.buttonStyle == "neon") 2.5f else 2f) * density).toInt().coerceAtLeast(1)
-        val radius = ui.cornerRadiusDp * density
+        val stroke = ((if (ui.buttonStyle == "neon") 1.8f else 1.2f) * density).toInt().coerceAtLeast(1)
+        val radius = (ui.cornerRadiusDp * 0.82f) * density
         val normalBg = when (ui.buttonStyle) {
-            "tinted" -> withAlpha(p.accent, 34)
-            "neon" -> withAlpha(p.accent, 20)
-            else -> p.bg
+            "outline" -> if (p.isLight) Color.WHITE else withAlpha(p.surface2, 165)
+            "neon" -> withAlpha(p.accent, if (p.isLight) 28 else 32)
+            else -> withAlpha(p.accent, if (p.isLight) 28 else 38)
         }
-        val pressedBg = when (ui.buttonStyle) {
-            "tinted" -> withAlpha(p.accent, 90)
-            "neon" -> withAlpha(p.accent, 75)
-            else -> p.accentDim
+        val pressedBg = withAlpha(p.accent, if (p.isLight) 66 else 88)
+        val borderNormal = when (ui.buttonStyle) {
+            "neon" -> withAlpha(p.accent, 210)
+            "outline" -> withAlpha(p.accent, 140)
+            else -> if (ui.glassMode != "matte") withAlpha(blend(Color.WHITE, p.accent, 0.55f), 115) else withAlpha(p.accent, 95)
         }
         val pressed = GradientDrawable().apply {
             setColor(pressedBg)
@@ -278,7 +512,7 @@ object RetroTheme {
         }
         val normal = GradientDrawable().apply {
             setColor(normalBg)
-            setStroke(stroke, if (ui.buttonStyle == "tinted") p.accentDim else p.accent)
+            setStroke(stroke, borderNormal)
             cornerRadius = radius
         }
         return StateListDrawable().apply {
@@ -289,23 +523,22 @@ object RetroTheme {
 
     fun makeTabDrawable(ui: UiAppearance, active: Boolean, density: Float): GradientDrawable = GradientDrawable().apply {
         val p = ui.palette
-        val stroke = (2 * density).toInt().coerceAtLeast(1)
-        cornerRadius = (ui.cornerRadiusDp * 0.85f) * density
+        val stroke = (1.1f * density).toInt().coerceAtLeast(1)
+        cornerRadius = (ui.cornerRadiusDp.coerceAtLeast(12f)) * density
         if (active) {
             setColor(p.accent)
-            setStroke(stroke, p.accent)
+            setStroke(stroke, withAlpha(Color.WHITE, if (p.isLight) 120 else 95))
         } else {
-            setColor(if (ui.buttonStyle == "tinted") withAlpha(p.panel, 220) else p.bg)
-            setStroke(stroke, p.accentDim)
+            setColor(Color.TRANSPARENT)
+            setStroke(0, Color.TRANSPARENT)
         }
     }
 
     fun applySeekBarTheme(bar: SeekBar, ui: UiAppearance, density: Float) {
         val p = ui.palette
-        val r = (ui.cornerRadiusDp * 0.5f) * density
+        val r = 4f * density
         val bg = GradientDrawable().apply {
-            setColor(p.ledOff)
-            setStroke((1.5f * density).toInt().coerceAtLeast(1), p.accentDim)
+            setColor(p.surface2)
             cornerRadius = r
         }
         val fill = GradientDrawable().apply {
@@ -318,21 +551,25 @@ object RetroTheme {
         bar.progressDrawable = layers
 
         val thumb = GradientDrawable().apply {
-            setColor(p.secondary)
-            setStroke((2 * density).toInt().coerceAtLeast(1), Color.BLACK)
-            cornerRadius = (ui.cornerRadiusDp * 0.6f) * density
-            setSize((16 * density).toInt(), (26 * density).toInt())
+            shape = GradientDrawable.OVAL
+            setColor(if (p.isLight) Color.WHITE else p.text)
+            setStroke((2.2f * density).toInt().coerceAtLeast(2), p.accent)
+            val sz = (20 * density).toInt()
+            setSize(sz, sz)
         }
         bar.thumb = thumb
     }
 
-    /** Recursively skins panels, inputs, buttons, checkboxes, sliders, LED meters, and headings inside [root]. */
+    /** Recursively skins panels, Liquid Glass chrome, inputs, buttons, checkboxes, sliders, LED meters, Pac-Man bars, and typography. */
     fun applyToTree(root: View, ui: UiAppearance, density: Float) {
         val p = ui.palette
+        val bodyFace = if (ui.design.useMonoFont) Typeface.MONOSPACE else Typeface.SANS_SERIF
+
         when (root) {
             is Button -> {
-                if (root.tag != "tab" && root.tag != "swatch") {
+                if (root.tag != "tab" && root.tag != "swatch" && root.tag != "primaryCta") {
                     root.background = makeButtonDrawable(ui, density)
+                    root.typeface = Typeface.create(bodyFace, Typeface.BOLD)
                     val txt = root.text?.toString() ?: ""
                     val keepRed = txt.contains("SHUTDOWN") || txt.contains("RESTART") || txt.contains("DELETE")
                     val keepPurple = txt.contains("STREAM")
@@ -342,33 +579,80 @@ object RetroTheme {
             }
             is EditText -> {
                 root.background = makeInputDrawable(ui, density)
-                root.setTextColor(p.accent)
+                root.setTextColor(p.text)
                 root.setHintTextColor(p.muted)
             }
             is CheckBox -> {
                 root.buttonTintList = ColorStateList.valueOf(p.accent)
                 root.setTextColor(p.text)
+                root.typeface = Typeface.create(bodyFace, Typeface.BOLD)
             }
             is SeekBar -> {
                 applySeekBarTheme(root, ui, density)
             }
             is LedMeterView -> {
-                root.applyStyle(p.accent, p.secondary, p.danger, p.ledOff, ui.cornerRadiusDp * 0.35f)
+                root.applyStyle(p.accent, p.secondary, p.danger, p.ledOff, (ui.cornerRadiusDp * 0.35f).coerceAtMost(4f))
+            }
+            is PacmanProgressView -> {
+                if (root.tag != "previewTimeline") {
+                    root.applyTheme(p.accent, p.accentDim, p.secondary, p.text, p.ledOff, p.isLight)
+                    root.setTimelineStyle(ui.timelineStyle, ui.timelineCustomChar, ui.timelineCustomTrail)
+                }
             }
             is TextView -> {
-                // Re-tint section headings like "[1] TARGET PC" to the theme's secondary color.
-                val t = root.text?.toString() ?: ""
-                if (t.startsWith("[") && t.contains("]") && root.textSize >= 14f * density && root.tag == null) {
-                    root.setTextColor(p.secondary)
+                val tag = root.tag?.toString() ?: ""
+                if (tag != "keepColor" && tag != "swatch") {
+                    val c = root.currentTextColor
+                    val role = when {
+                        tag in listOf("headingText", "labelAccent", "bodyText", "mutedText") -> tag
+                        c == Color.parseColor("#FFB000") -> "headingText"
+                        c == Color.parseColor("#3DFF7F") -> "labelAccent"
+                        c == Color.parseColor("#CFFFE0") -> "bodyText"
+                        c == Color.parseColor("#5F8F70") -> "mutedText"
+                        else -> ""
+                    }
+                    if (role.isNotEmpty()) {
+                        root.tag = role
+                        when (role) {
+                            "headingText" -> {
+                                root.setTextColor(p.text)
+                                root.typeface = Typeface.create(bodyFace, Typeface.BOLD)
+                            }
+                            "labelAccent" -> {
+                                root.setTextColor(p.accent)
+                                root.typeface = Typeface.create(bodyFace, Typeface.BOLD)
+                            }
+                            "bodyText" -> {
+                                root.setTextColor(p.text)
+                                root.typeface = bodyFace
+                            }
+                            "mutedText" -> {
+                                root.setTextColor(p.muted)
+                                root.typeface = bodyFace
+                            }
+                        }
+                    }
                 }
             }
             is ViewGroup -> {
-                if (root.tag == "inputWrap") {
+                val tag = root.tag?.toString() ?: ""
+                val pl = root.paddingLeft
+                val pt = root.paddingTop
+                val pr = root.paddingRight
+                val pb = root.paddingBottom
+                var bgChanged = false
+                if (tag == "glassChrome") {
+                    root.background = makeLiquidGlassDrawable(ui, density, ui.cornerRadiusDp.coerceAtLeast(16f), strong = true)
+                    bgChanged = true
+                } else if (tag == "inputWrap") {
                     root.background = makeInputDrawable(ui, density)
-                } else if (root.background is LayerDrawable || root.tag == "panel") {
+                    bgChanged = true
+                } else if (root.background is LayerDrawable || tag == "panel") {
                     root.tag = "panel"
                     root.background = makePanelDrawable(ui, density)
+                    bgChanged = true
                 }
+                if (bgChanged) root.setPadding(pl, pt, pr, pb)
                 for (i in 0 until root.childCount) {
                     applyToTree(root.getChildAt(i), ui, density)
                 }
@@ -376,7 +660,6 @@ object RetroTheme {
         }
     }
 
-    /** Tactile scale press animation for buttons and Stream Deck tiles. */
     fun attachPressAnimation(view: View, enabled: Boolean) {
         if (!enabled) {
             view.setOnTouchListener(null)
@@ -387,7 +670,7 @@ object RetroTheme {
         view.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(65).start()
+                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(65).start()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.animate().scaleX(1f).scaleY(1f).setDuration(110)
@@ -398,7 +681,6 @@ object RetroTheme {
         }
     }
 
-    /** Runs the user's chosen tab transition animation on [page]. */
     fun animateTabIn(page: View, style: String, goingRight: Boolean) {
         page.animate().cancel()
         page.alpha = 1f
@@ -420,11 +702,11 @@ object RetroTheme {
                     .setDuration(180).setInterpolator(DecelerateInterpolator()).start()
             }
             else -> {
-                val shift = (if (goingRight) 48f else -48f) * page.resources.displayMetrics.density
+                val shift = (if (goingRight) 44f else -44f) * page.resources.displayMetrics.density
                 page.alpha = 0f
                 page.translationX = shift
                 page.animate().alpha(1f).translationX(0f)
-                    .setDuration(190).setInterpolator(DecelerateInterpolator()).start()
+                    .setDuration(185).setInterpolator(DecelerateInterpolator()).start()
             }
         }
     }

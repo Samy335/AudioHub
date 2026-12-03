@@ -241,7 +241,10 @@ public sealed class ControlServer : IDisposable
                 {
                     var action = root.GetProperty("action").GetString() ?? "";
                     string? sessionId = root.TryGetProperty("id", out var idEl) ? idEl.GetString() : null;
-                    _ = _media.ExecuteAsync(action, sessionId);
+                    long? posMs = root.TryGetProperty("posMs", out var posEl) && posEl.ValueKind == JsonValueKind.Number
+                        ? posEl.GetInt64()
+                        : null;
+                    _ = _media.ExecuteAsync(action, sessionId, posMs);
                     break;
                 }
                 case "power":
@@ -249,6 +252,51 @@ public sealed class ControlServer : IDisposable
                     if (!_allowRemotePower()) break;
                     var action = root.GetProperty("action").GetString() ?? "";
                     _ = Task.Run(() => PowerControlService.Execute(action));
+                    break;
+                }
+                case "win_input":
+                {
+                    var action = root.TryGetProperty("action", out var waEl) ? (waEl.GetString() ?? "") : "";
+                    var target = new WindowInputService.WindowTarget(
+                        SessionId: root.TryGetProperty("id", out var widEl) ? (widEl.GetString() ?? "") : "",
+                        App: root.TryGetProperty("app", out var wappEl) ? (wappEl.GetString() ?? "") : "",
+                        AppId: root.TryGetProperty("appId", out var waidEl) ? (waidEl.GetString() ?? "") : "",
+                        MixerId: root.TryGetProperty("mixerId", out var wmidEl) ? (wmidEl.GetString() ?? "") : "",
+                        Title: root.TryGetProperty("title", out var wtEl) ? (wtEl.GetString() ?? "") : "",
+                        Mode: root.TryGetProperty("mode", out var wmEl) ? (wmEl.GetString() ?? "window") : "window");
+
+                    if (action == "key")
+                    {
+                        var key = root.TryGetProperty("key", out var kEl) ? (kEl.GetString() ?? "") : "";
+                        _ = Task.Run(() => WindowInputService.SendWindowKey(target, key));
+                    }
+                    else if (action == "text")
+                    {
+                        var txt = root.TryGetProperty("text", out var txtEl) ? (txtEl.GetString() ?? "") : "";
+                        _ = Task.Run(() => WindowInputService.SendWindowText(target, txt));
+                    }
+                    else if (action is "touch_click" or "touch_down" or "touch_move" or "touch_up" or "mouse_scroll")
+                    {
+                        double nx = root.TryGetProperty("nx", out var nxEl) ? nxEl.GetDouble() : 0.5;
+                        double ny = root.TryGetProperty("ny", out var nyEl) ? nyEl.GetDouble() : 0.5;
+                        string btn = root.TryGetProperty("button", out var bEl) ? (bEl.GetString() ?? "left") : "left";
+                        int delta = root.TryGetProperty("delta", out var dEl) ? dEl.GetInt32() : 0;
+                        if (action == "mouse_scroll" && !root.TryGetProperty("nx", out _))
+                            _ = Task.Run(() => WindowInputService.SendTouchpadScroll(delta));
+                        else
+                            _ = Task.Run(() => WindowInputService.SendDirectTouch(target, action, nx, ny, btn, delta));
+                    }
+                    else if (action == "mouse_move")
+                    {
+                        int dx = root.TryGetProperty("dx", out var dxEl) ? dxEl.GetInt32() : 0;
+                        int dy = root.TryGetProperty("dy", out var dyEl) ? dyEl.GetInt32() : 0;
+                        _ = Task.Run(() => WindowInputService.SendTouchpadMove(dx, dy));
+                    }
+                    else if (action == "mouse_click")
+                    {
+                        string btn = root.TryGetProperty("button", out var bEl) ? (bEl.GetString() ?? "left") : "left";
+                        _ = Task.Run(() => WindowInputService.SendTouchpadClick(btn));
+                    }
                     break;
                 }
             }
@@ -353,12 +401,16 @@ public sealed class ControlServer : IDisposable
                     return new
                     {
                         id = m.SessionId,
+                        appId = m.AppId,
                         app = m.App,
                         emblem = m.Emblem,
                         mixerId = ResolveMediaMixerId(m, s.Apps),
                         title = m.Title,
                         artist = m.Artist,
                         playing = m.Playing,
+                        posMs = m.PositionMs,
+                        durMs = m.DurationMs,
+                        canSeek = m.CanSeek,
                         artHash = opts.SendArt ? m.ArtHash : "",
                         art = artToSend
                     };

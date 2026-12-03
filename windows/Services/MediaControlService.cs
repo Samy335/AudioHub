@@ -14,6 +14,10 @@ public sealed record MediaSnapshot(
     string Title,
     string Artist,
     bool Playing,
+    long PositionMs,
+    long DurationMs,
+    bool CanSeek,
+    DateTime SampledUtc,
     string? ArtBase64,
     string ArtHash);
 
@@ -30,6 +34,7 @@ public sealed class MediaControlService
 
     private IReadOnlyList<MediaSnapshot> _latest = Array.Empty<MediaSnapshot>();
     private Dictionary<string, GlobalSystemMediaTransportControlsSession> _sessionMap = new();
+    private Dictionary<string, long> _startTicksMap = new();
     private readonly Dictionary<string, (string Key, string? Base64, string Hash)> _artCache = new();
     private DateTime _lastPollUtc = DateTime.MinValue;
     private int _polling;
@@ -53,12 +58,32 @@ public sealed class MediaControlService
 
     public IReadOnlyList<MediaSnapshot> GetSnapshots()
     {
-        if ((DateTime.UtcNow - _lastPollUtc).TotalMilliseconds >= 1000
+        if ((DateTime.UtcNow - _lastPollUtc).TotalMilliseconds >= 800
             && Interlocked.CompareExchange(ref _polling, 1, 0) == 0)
         {
             _ = PollAsync();
         }
-        lock (_lock) return _latest;
+        IReadOnlyList<MediaSnapshot> snap;
+        lock (_lock) snap = _latest;
+        if (snap.Count == 0) return snap;
+
+        // Extrapolate live playback position between SMTC polls so progress bars stay smooth.
+        var now = DateTime.UtcNow;
+        var live = new List<MediaSnapshot>(snap.Count);
+        foreach (var m in snap)
+        {
+            if (m.Playing && m.DurationMs > 0)
+            {
+                long delta = (long)(now - m.SampledUtc).TotalMilliseconds;
+                long pos = Math.Clamp(m.PositionMs + Math.Max(0, delta), 0, m.DurationMs);
+                live.Add(m with { PositionMs = pos });
+            }
+            else
+            {
+                live.Add(m);
+            }
+        }
+        return live;
     }
 
     private async Task PollAsync()
@@ -72,6 +97,7 @@ public sealed class MediaControlService
             var sessions = mgr.GetSessions();
             var list = new List<MediaSnapshot>();
             var map = new Dictionary<string, GlobalSystemMediaTransportControlsSession>();
+            var startTicksMap = new Dictionary<string, long>();
             var seenCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var session in sessions)
@@ -94,7 +120,7 @@ public sealed class MediaControlService
                 IRandomAccessStreamReference? thumbRef = null;
                 try
                 {
-                    var props = await session.TryGetMediaPropertiesAsync();
+                    var props = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(1500));
                     if (props != null)
                     {
                         title = (props.Title ?? "").Trim();
@@ -104,7 +130,7 @@ public sealed class MediaControlService
                 }
                 catch
                 {
-                    // Some players occasionally reject property reads while switching tracks.
+                    // Some players occasionally reject or stall property reads while switching tracks.
                 }
 
                 // Skip idle/empty sessions with no title and not playing.
@@ -123,12 +149,51 @@ public sealed class MediaControlService
                 }
                 else
                 {
-                    (artBase64, artHash) = await ReadThumbnailAsync(thumbRef);
+                    try
+                    {
+                        (artBase64, artHash) = await ReadThumbnailAsync(thumbRef).WaitAsync(TimeSpan.FromMilliseconds(1500));
+                    }
+                    catch
+                    {
+                        artBase64 = null;
+                        artHash = "";
+                    }
                     _artCache[sessionId] = (artKey, artBase64, artHash);
                 }
 
+                // Read timeline position & duration from SMTC and extrapolate elapsed time while playing.
+                long posMs = 0;
+                long durMs = 0;
+                long startTicks = 0;
+                bool canSeek = false;
+                var nowUtc = DateTime.UtcNow;
+                try
+                {
+                    var tl = session.GetTimelineProperties();
+                    if (tl != null)
+                    {
+                        startTicks = tl.StartTime.Ticks;
+                        var dur = tl.EndTime - tl.StartTime;
+                        if (dur > TimeSpan.Zero && dur < TimeSpan.FromHours(48))
+                        {
+                            durMs = (long)dur.TotalMilliseconds;
+                            var pos = tl.Position - tl.StartTime;
+                            if (playing && tl.LastUpdatedTime > DateTimeOffset.MinValue)
+                            {
+                                var elapsed = DateTimeOffset.UtcNow - tl.LastUpdatedTime;
+                                if (elapsed > TimeSpan.Zero && elapsed < TimeSpan.FromHours(12))
+                                    pos += elapsed;
+                            }
+                            posMs = Math.Clamp((long)pos.TotalMilliseconds, 0, durMs);
+                            canSeek = playback?.Controls?.IsPlaybackPositionEnabled ?? true;
+                        }
+                    }
+                }
+                catch { }
+
                 map[sessionId] = session;
-                list.Add(new MediaSnapshot(sessionId, appId, appName, emblem, title, artist, playing, artBase64, artHash));
+                startTicksMap[sessionId] = startTicks;
+                list.Add(new MediaSnapshot(sessionId, appId, appName, emblem, title, artist, playing, posMs, durMs, canSeek, nowUtc, artBase64, artHash));
             }
 
             // Prune stale art cache entries for closed sessions.
@@ -142,6 +207,7 @@ public sealed class MediaControlService
             {
                 _latest = list;
                 _sessionMap = map;
+                _startTicksMap = startTicksMap;
                 _lastPollUtc = DateTime.UtcNow;
             }
         }
@@ -155,21 +221,37 @@ public sealed class MediaControlService
         }
     }
 
-    public async Task ExecuteAsync(string action, string? sessionId = null)
+    public async Task ExecuteAsync(string action, string? sessionId = null, long? positionMs = null)
     {
         try
         {
             if (_initTask != null && !_initTask.IsCompleted) await _initTask;
 
             GlobalSystemMediaTransportControlsSession? target = null;
+            long startTicks = 0;
             if (!string.IsNullOrEmpty(sessionId))
             {
-                lock (_lock) _sessionMap.TryGetValue(sessionId, out target);
+                lock (_lock)
+                {
+                    _sessionMap.TryGetValue(sessionId, out target);
+                    _startTicksMap.TryGetValue(sessionId, out startTicks);
+                }
             }
             target ??= _manager?.GetCurrentSession();
 
             if (target != null)
             {
+                if (action == "seek" && positionMs.HasValue)
+                {
+                    long reqTicks = startTicks + Math.Max(0L, positionMs.Value) * 10_000L;
+                    bool sought = await target.TryChangePlaybackPositionAsync(reqTicks);
+                    if (sought)
+                    {
+                        _lastPollUtc = DateTime.MinValue;
+                        return;
+                    }
+                }
+
                 bool ok = action switch
                 {
                     "play_pause" => await target.TryTogglePlayPauseAsync(),

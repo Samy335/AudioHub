@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace AudioHub.Services;
@@ -8,6 +10,7 @@ public sealed record WindowsTheme(
     string Name,
     string Bg,
     string Panel,
+    string Surface2,
     string Accent,
     string AccentDim,
     string Secondary,
@@ -15,50 +18,284 @@ public sealed record WindowsTheme(
     string Red,
     string Text,
     string Muted,
-    string LedOff);
+    string LedOff,
+    bool IsLight = false);
+
+public sealed record WindowsDesignPreset(
+    string Id,
+    string Name,
+    string Subtitle,
+    string NavMode,           // "rail", "top-pill", "console", "split"
+    double CardRadius,
+    double ButtonRadius,
+    string DefaultGlass,      // "accent", "full", "matte"
+    string DefaultPaletteId,
+    string[] SignaturePalettes,
+    bool UseMonoFont = false);
 
 /// <summary>
-/// Same 10 curated retro palettes as the Android app. Mutates WPF's live SolidColorBrush
-/// resources in place so the entire Windows UI switches colors instantaneously.
+/// Full modern Design System for Audio Hub Windows:
+/// 8 selectable design architectures, 14 curated dark &amp; light color palettes,
+/// and 3 Liquid Glass material presets ("accent" Here &amp; There, "full", "matte").
 /// </summary>
 public static class ThemeService
 {
     public static readonly IReadOnlyList<WindowsTheme> Themes = new[]
     {
-        new WindowsTheme("matrix", "MATRIX GREEN", "#070B10", "#0E1520", "#3DFF7F", "#0F5A2B", "#FFB000", "#6B4A00", "#FF4D4D", "#CFFFE0", "#5F8F70", "#12301D"),
-        new WindowsTheme("amber", "AMBER CRT", "#0D0904", "#1A1208", "#FFB000", "#6B4A00", "#FFE082", "#6E5A1E", "#FF5252", "#FFF0CC", "#9E7A38", "#2E2009"),
-        new WindowsTheme("cyan", "CYBER CYAN", "#050A14", "#0C1628", "#00E5FF", "#0A4E66", "#B388FF", "#4B2C7A", "#FF4081", "#D6FAFF", "#4D8899", "#0B2633"),
-        new WindowsTheme("crimson", "CRIMSON SYNTH", "#0F060A", "#1C0B13", "#FF3D71", "#6E132D", "#FFB000", "#6B4A00", "#FF1744", "#FFDCE6", "#995266", "#33101B"),
-        new WindowsTheme("vapor", "VAPORWAVE", "#10071A", "#1B0D2B", "#FF6EC7", "#6B1F54", "#00F0FF", "#0A5A66", "#FF4D6D", "#FFE5F7", "#9B6BAA", "#2B133D"),
-        new WindowsTheme("purple", "ULTRAVIOLET", "#0A0714", "#140E26", "#C084FC", "#4C1D95", "#38BDF8", "#124E6E", "#FB7185", "#EDE9FE", "#8B74B5", "#231640"),
-        new WindowsTheme("solar", "SOLAR ORANGE", "#120A05", "#1F120A", "#FF7A18", "#6E3208", "#FFD166", "#6B5218", "#FF3B30", "#FFE8D6", "#A36E4B", "#331B0B"),
-        new WindowsTheme("mint", "EMERALD MINT", "#041010", "#091E1E", "#2DD4BF", "#115E59", "#A7F3D0", "#2A6B52", "#FB7185", "#CCFBF1", "#4C8E87", "#0D2F2D"),
-        new WindowsTheme("cobalt", "COBALT BLUE", "#060B17", "#0E1830", "#4F8BFF", "#1D3F80", "#60D5FF", "#165573", "#FF5C77", "#DBEAFE", "#5B7AB0", "#122244"),
-        new WindowsTheme("mono", "ICE MONO", "#08090B", "#13161B", "#F0F4F8", "#475569", "#94A3B8", "#334155", "#FF5555", "#E2E8F0", "#64748B", "#1E242B")
+        // Modern Dark & Glassy Palettes (P1 - P10)
+        new WindowsTheme("glacier",   "Frosted Glacier",    "#070B14", "#111A2B", "#1A2740", "#38BDF8", "#164E63", "#7DD3FC", "#0E4A66", "#FB7185", "#F0F9FF", "#8BA6C4", "#152338"),
+        new WindowsTheme("aurora",    "Liquid Aurora",      "#080B12", "#121B24", "#1A2836", "#2DD4BF", "#115E59", "#A78BFA", "#4C1D95", "#FB7185", "#ECFEFF", "#7FA3B0", "#13292D"),
+        new WindowsTheme("vermilion", "Graphite Vermilion", "#111316", "#191C21", "#232830", "#FF5500", "#7C2D12", "#22C55E", "#14532D", "#EF4444", "#F4F1EA", "#8E95A3", "#23272F"),
+        new WindowsTheme("champagne", "Champagne Gold",     "#0F0E0C", "#1A1815", "#26221D", "#E5B567", "#6E5220", "#6EE7B7", "#14533C", "#F87171", "#F6F3EC", "#9E9585", "#26221B"),
+        new WindowsTheme("rose",      "Prism Rose Quartz",  "#100B12", "#1B1320", "#281B30", "#FB7185", "#7A1E36", "#FDBA74", "#7C3E12", "#F43F5E", "#FFF1F2", "#A78FA8", "#2B1929"),
+        new WindowsTheme("cobalt",    "Electric Cobalt",    "#070A16", "#111936", "#1B264F", "#3B82F6", "#1D4ED8", "#60A5FA", "#1E3A8A", "#F43F5E", "#EFF6FF", "#7D95C4", "#152040"),
+        new WindowsTheme("emerald",   "Velvet Emerald",     "#06100D", "#0E1F1A", "#152E27", "#10B981", "#065F46", "#A7F3D0", "#115E48", "#FB7185", "#ECFDF5", "#6FA392", "#112922"),
+        new WindowsTheme("crimson",   "Crimson Carbon",     "#0D0A0C", "#191217", "#261B23", "#F43F5E", "#7F1D32", "#E2E8F0", "#475569", "#FF3B5C", "#FFF1F2", "#9D808C", "#291620"),
+        new WindowsTheme("amethyst",  "Amethyst Mist",      "#0B0814", "#161128", "#221A3D", "#C084FC", "#581C87", "#818CF8", "#312E81", "#FB7185", "#F5F3FF", "#9787BA", "#211738"),
+        new WindowsTheme("oled-ti",   "Pure OLED Titanium", "#000000", "#0E1014", "#191C24", "#E5E7EB", "#4B5563", "#38BDF8", "#0E4A66", "#F87171", "#FFFFFF", "#9CA3AF", "#181B22"),
+        // Modern Frosted Light Modes (P11 - P12)
+        new WindowsTheme("porcelain", "Porcelain Light",    "#EEF2F8", "#FFFFFF", "#E2E8F0", "#2563EB", "#93C5FD", "#0EA5E9", "#7DD3FC", "#DC2626", "#0F172A", "#64748B", "#CBD5E1", IsLight: true),
+        new WindowsTheme("alabaster", "Alabaster Light",    "#F5F2EB", "#FFFFFF", "#E7E2D8", "#EA580C", "#FDBA74", "#059669", "#6EE7B7", "#DC2626", "#1C1917", "#78716C", "#D6D1C7", IsLight: true),
+        // Modernized Signature Classic Palettes
+        new WindowsTheme("matrix",    "Neo Matrix",         "#070B10", "#0F1722", "#162232", "#3DFF7F", "#0F5A2B", "#FFB000", "#6B4A00", "#FF4D4D", "#E6FFF0", "#7BA38B", "#12301D"),
+        new WindowsTheme("vapor",     "Modern Vaporwave",   "#10071A", "#1B0F2E", "#291745", "#FF6EC7", "#6B1F54", "#00F0FF", "#0A5A66", "#FF4D6D", "#FFE5F7", "#A37BB5", "#2B133D")
     };
 
-    public static void Apply(string themeId, bool oledBlack)
+    public static readonly IReadOnlyList<WindowsDesignPreset> Designs = new[]
     {
-        var t = Themes.FirstOrDefault(x => x.Id == themeId) ?? Themes[0];
+        new WindowsDesignPreset(
+            "liquid-studio", "Liquid Glass Studio",
+            "Floating glass sidebar pill-rail, refractive cards & specular rims",
+            "rail", 16, 12, "accent", "glacier",
+            new[] { "glacier", "aurora", "amethyst", "porcelain" }),
+
+        new WindowsDesignPreset(
+            "bento-deck", "Bento Command Deck",
+            "Full-width top segmented glass bar & crisp modular Bento cards",
+            "top-pill", 14, 10, "accent", "aurora",
+            new[] { "aurora", "cobalt", "emerald", "porcelain" }),
+
+        new WindowsDesignPreset(
+            "pro-console", "Pro Mixer Console",
+            "DAW / GoXLR-inspired studio console with glass transport bar",
+            "console", 12, 10, "accent", "rose",
+            new[] { "rose", "crimson", "vermilion", "oled-ti" }),
+
+        new WindowsDesignPreset(
+            "zen-split", "Zen Spatial Split",
+            "Airy minimalist dual-pane layout with crystal thin-rim glass pills",
+            "split", 16, 14, "accent", "champagne",
+            new[] { "champagne", "alabaster", "oled-ti", "glacier" }),
+
+        new WindowsDesignPreset(
+            "studio-hardware", "Studio Hardware",
+            "Precision matte tactile audio hardware (Braun / TE aesthetic)",
+            "rail", 10, 8, "matte", "vermilion",
+            new[] { "vermilion", "oled-ti", "alabaster", "champagne" }),
+
+        new WindowsDesignPreset(
+            "obsidian-glass", "Obsidian Glass",
+            "Modern Windows 11 Fluent dark layers with soft specular borders",
+            "rail", 14, 11, "full", "cobalt",
+            new[] { "cobalt", "glacier", "amethyst", "porcelain" }),
+
+        new WindowsDesignPreset(
+            "midnight-acoustic", "Midnight Acoustic",
+            "Warm Hi-Fi DAC & mastering desk with brushed gold & charcoal",
+            "rail", 12, 10, "accent", "champagne",
+            new[] { "champagne", "emerald", "rose", "alabaster" }),
+
+        new WindowsDesignPreset(
+            "neo-cyber", "Neo-Cyber Modern",
+            "Modernized Audio Hub dark neon with sleek cards & glowing accents",
+            "top-pill", 12, 9, "accent", "matrix",
+            new[] { "matrix", "vapor", "aurora", "crimson" },
+            UseMonoFont: false)
+    };
+
+    public static WindowsDesignPreset GetDesign(string? id) =>
+        Designs.FirstOrDefault(d => d.Id == id) ?? Designs[0];
+
+    public static WindowsTheme GetTheme(string? id)
+    {
+        // Map older legacy theme IDs cleanly onto our modern palette library
+        string mapped = (id ?? "").ToLowerInvariant() switch
+        {
+            "amber" => "champagne",
+            "cyan" => "glacier",
+            "purple" => "amethyst",
+            "solar" => "vermilion",
+            "mint" => "emerald",
+            "mono" => "oled-ti",
+            _ => id ?? "glacier"
+        };
+        return Themes.FirstOrDefault(x => x.Id == mapped) ?? Themes[0];
+    }
+
+    public static Color ParseColor(string hex, byte alpha = 255)
+    {
+        var c = (Color)ColorConverter.ConvertFromString(hex);
+        return Color.FromArgb(alpha, c.R, c.G, c.B);
+    }
+
+    public static void Apply(string designId, string themeId, string glassMode, bool oledBlack, Window? window = null)
+    {
+        var d = GetDesign(designId);
+        var t = GetTheme(themeId);
+        string glass = glassMode is "accent" or "full" or "matte" ? glassMode : d.DefaultGlass;
+        bool effectiveOled = oledBlack && !t.IsLight;
         var res = Application.Current.Resources;
 
-        SetBrush(res, "BgBrush", oledBlack ? "#000000" : t.Bg);
-        SetBrush(res, "PanelBrush", oledBlack ? "#090B0E" : t.Panel);
-        SetBrush(res, "GreenBrush", t.Accent);
-        SetBrush(res, "GreenDimBrush", t.AccentDim);
-        SetBrush(res, "AmberBrush", t.Secondary);
-        SetBrush(res, "AmberDimBrush", t.SecondaryDim);
-        SetBrush(res, "RedBrush", t.Red);
-        SetBrush(res, "TextBrush", t.Text);
-        SetBrush(res, "MutedBrush", t.Muted);
-        SetBrush(res, "LedOffBrush", oledBlack ? "#14181E" : t.LedOff);
-    }
+        Color bg = effectiveOled ? Colors.Black : ParseColor(t.Bg);
+        Color panel = effectiveOled ? ParseColor("#0D1016") : ParseColor(t.Panel);
+        Color surf2 = effectiveOled ? ParseColor("#161B24") : ParseColor(t.Surface2);
+        Color accent = ParseColor(t.Accent);
+        Color accentDim = ParseColor(t.AccentDim);
+        Color sec = ParseColor(t.Secondary);
+        Color secDim = ParseColor(t.SecondaryDim);
+        Color red = ParseColor(t.Red);
+        Color text = ParseColor(t.Text);
+        Color muted = ParseColor(t.Muted);
+        Color ledOff = effectiveOled ? ParseColor("#171C24") : ParseColor(t.LedOff);
 
-    private static void SetBrush(ResourceDictionary res, string key, string hex)
-    {
-        if (res[key] is SolidColorBrush b && !b.IsFrozen)
+        // Compute optimal foreground on primary Accent buttons (WCAG AA/AAA)
+        double lum = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) / 255.0;
+        Color onAccent = lum > 0.56 ? ParseColor("#090C10") : Colors.White;
+
+        // Mutate core SolidColorBrushes in place so existing bindings update instantaneously
+        SetBrush(res, "BgBrush", bg);
+        SetBrush(res, "PanelBrush", panel);
+        SetBrush(res, "Surface2Brush", surf2);
+        SetBrush(res, "GreenBrush", accent);
+        SetBrush(res, "GreenDimBrush", accentDim);
+        SetBrush(res, "AmberBrush", sec);
+        SetBrush(res, "AmberDimBrush", secDim);
+        SetBrush(res, "RedBrush", red);
+        SetBrush(res, "TextBrush", text);
+        SetBrush(res, "MutedBrush", muted);
+        SetBrush(res, "LedOffBrush", ledOff);
+        SetBrush(res, "BlackBrush", onAccent);
+        SetBrush(res, "InputBgBrush", t.IsLight ? ParseColor("#F8FAFC") : Color.FromArgb(220, bg.R, bg.G, bg.B));
+
+        // ---- Ambient Window Backdrop (subtle Liquid Glass aura vs clean matte/OLED) ----
+        if (glass == "matte" || effectiveOled)
         {
-            b.Color = (Color)ColorConverter.ConvertFromString(hex);
+            res["WindowBgBrush"] = new SolidColorBrush(bg);
+        }
+        else
+        {
+            byte auraA = glass == "full" ? (byte)(t.IsLight ? 40 : 48) : (byte)(t.IsLight ? 24 : 28);
+            var aura = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 1)
+            };
+            aura.GradientStops.Add(new GradientStop(Blend(bg, accent, auraA / 255.0), 0.0));
+            aura.GradientStops.Add(new GradientStop(bg, 0.52));
+            aura.GradientStops.Add(new GradientStop(Blend(bg, sec, (auraA * 0.85) / 255.0), 1.0));
+            res["WindowBgBrush"] = aura;
+        }
+
+        // ---- Panel Surface Brush (Full Liquid Glass vs Crisp Elevated Surface) ----
+        if (glass == "full")
+        {
+            var gPanel = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            if (t.IsLight)
+            {
+                gPanel.GradientStops.Add(new GradientStop(Color.FromArgb(225, 255, 255, 255), 0.0));
+                gPanel.GradientStops.Add(new GradientStop(Color.FromArgb(190, 241, 245, 249), 1.0));
+            }
+            else
+            {
+                gPanel.GradientStops.Add(new GradientStop(Color.FromArgb(215, (byte)Math.Min(255, panel.R + 18), (byte)Math.Min(255, panel.G + 20), (byte)Math.Min(255, panel.B + 26)), 0.0));
+                gPanel.GradientStops.Add(new GradientStop(Color.FromArgb(192, panel.R, panel.G, panel.B), 1.0));
+            }
+            res["PanelSurfaceBrush"] = gPanel;
+        }
+        else
+        {
+            res["PanelSurfaceBrush"] = new SolidColorBrush(panel);
+        }
+
+        // ---- Liquid Glass Chrome Brush (for floating Sidebar Rail / Top Nav Pill / Hero Badges) ----
+        if (glass == "matte")
+        {
+            res["GlassChromeBrush"] = new SolidColorBrush(panel);
+            res["GlassBorderBrush"] = new SolidColorBrush(t.IsLight ? Color.FromArgb(42, 15, 23, 42) : Color.FromArgb(55, 255, 255, 255));
+            res["PanelBorderBrush"] = new SolidColorBrush(t.IsLight ? Color.FromArgb(36, 15, 23, 42) : Color.FromArgb(46, 255, 255, 255));
+        }
+        else
+        {
+            var chrome = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            if (t.IsLight)
+            {
+                chrome.GradientStops.Add(new GradientStop(Color.FromArgb(238, 255, 255, 255), 0.0));
+                chrome.GradientStops.Add(new GradientStop(Color.FromArgb(204, 241, 245, 252), 1.0));
+            }
+            else
+            {
+                chrome.GradientStops.Add(new GradientStop(Color.FromArgb(218, (byte)Math.Min(255, panel.R + 26), (byte)Math.Min(255, panel.G + 30), (byte)Math.Min(255, panel.B + 40)), 0.0));
+                chrome.GradientStops.Add(new GradientStop(Color.FromArgb(198, panel.R, panel.G, panel.B), 1.0));
+            }
+            res["GlassChromeBrush"] = chrome;
+
+            // Diagonal specular Liquid Glass rim border!
+            var specRim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            specRim.GradientStops.Add(new GradientStop(t.IsLight ? Color.FromArgb(190, 255, 255, 255) : Color.FromArgb(135, 255, 255, 255), 0.0));
+            specRim.GradientStops.Add(new GradientStop(Color.FromArgb(95, accent.R, accent.G, accent.B), 0.45));
+            specRim.GradientStops.Add(new GradientStop(t.IsLight ? Color.FromArgb(45, 15, 23, 42) : Color.FromArgb(35, 255, 255, 255), 1.0));
+            res["GlassBorderBrush"] = specRim;
+
+            res["PanelBorderBrush"] = glass == "full"
+                ? specRim
+                : new SolidColorBrush(t.IsLight ? Color.FromArgb(38, 15, 23, 42) : Color.FromArgb(52, 255, 255, 255));
+        }
+
+        // Dynamic geometry & typography tokens
+        res["CardCornerRadius"] = new CornerRadius(d.CardRadius);
+        res["BtnCornerRadius"] = new CornerRadius(d.ButtonRadius);
+        res["PillCornerRadius"] = new CornerRadius(Math.Max(d.ButtonRadius, 14));
+        res["UiFontFamily"] = new FontFamily(d.UseMonoFont ? "Consolas" : "Segoe UI Variable Display, Segoe UI");
+
+        // Soft accent pill tint for active sidebar / nav items
+        res["AccentSoftBrush"] = new SolidColorBrush(Color.FromArgb(t.IsLight ? (byte)36 : (byte)44, accent.R, accent.G, accent.B));
+        res["SoftShadowColor"] = t.IsLight ? Color.FromArgb(36, 15, 23, 42) : Color.FromArgb(120, 0, 0, 0);
+
+        if (window != null)
+        {
+            ApplyDwmWindowChrome(window, !t.IsLight);
         }
     }
+
+    private static Color Blend(Color baseColor, Color tint, double amount)
+    {
+        byte r = (byte)Math.Clamp(baseColor.R + (tint.R - baseColor.R) * amount, 0, 255);
+        byte g = (byte)Math.Clamp(baseColor.G + (tint.G - baseColor.G) * amount, 0, 255);
+        byte b = (byte)Math.Clamp(baseColor.B + (tint.B - baseColor.B) * amount, 0, 255);
+        return Color.FromRgb(r, g, b);
+    }
+
+    private static void SetBrush(ResourceDictionary res, string key, Color color)
+    {
+        if (res[key] is SolidColorBrush b && !b.IsFrozen)
+            b.Color = color;
+        else
+            res[key] = new SolidColorBrush(color);
+    }
+
+    private static void ApplyDwmWindowChrome(Window window, bool darkTitleBar)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            int dark = darkTitleBar ? 1 : 0;
+            // DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Win10 2004+ / Win11)
+            DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+        }
+        catch { }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 }

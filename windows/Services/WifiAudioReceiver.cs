@@ -47,6 +47,7 @@ public sealed class WifiAudioReceiver : IDisposable
     private const uint MagicPcAudio = 0x31504142;    // 'B','A','P','1' (raw PCM PC->Phone)
     private const uint MagicPcAudioEnc = 0x32504142; // 'B','A','P','2' (AES-256-GCM PC->Phone)
     private const uint MagicPcAudioCtr = 0x50434142; // 'B','A','C','P' (fast AES-128-CTR PC->Phone)
+    private const uint MagicVideo = 0x31564142;      // 'B','A','V','1' (live window/screen JPEG stream PC->Phone)
 
     private const string WaitingAudio = "Waiting for a device…";
     private const string WaitingMic = "Waiting for phone microphone…";
@@ -273,6 +274,15 @@ public sealed class WifiAudioReceiver : IDisposable
                 var magicBytes = new byte[4];
                 if (!await ReadExactAsync(stream, magicBytes, sessionToken)) return;
                 uint magic = BitConverter.ToUInt32(magicBytes, 0);
+
+                if (magic == MagicVideo)
+                {
+                    trackKind = "pc-audio";
+                    trackLabel = $"{auth.DeviceName} · {remote} [VIDEO]";
+                    Track(trackKind, trackLabel, true);
+                    await WindowVideoStreamer.StreamAsync(stream, sessionToken);
+                    return;
+                }
 
                 if (magic == MagicPcAudio || magic == MagicPcAudioEnc || magic == MagicPcAudioCtr)
                 {

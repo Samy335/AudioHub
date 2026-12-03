@@ -2,6 +2,7 @@ package com.audiohub.phone
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -27,6 +28,7 @@ class MixerClient(
 ) {
     private companion object {
         const val PORT = 5532
+        @Volatile var activeClient: MixerClient? = null
     }
 
     @Volatile private var running = false
@@ -35,8 +37,11 @@ class MixerClient(
     private var thread: Thread? = null
     private val writer = Executors.newSingleThreadExecutor()
 
+    private fun isOwner(): Boolean = activeClient === this
+
     fun start() {
         if (running) return
+        activeClient = this
         running = true
         thread = Thread({ loop() }, "mixer").also { it.start() }
     }
@@ -46,8 +51,11 @@ class MixerClient(
         try { socket?.close() } catch (_: IOException) { }
         thread?.interrupt()
         writer.shutdown()
-        MixerState.connected = false
-        MixerState.status = "IDLE"
+        if (isOwner()) {
+            activeClient = null
+            MixerState.connected = false
+            MixerState.status = "IDLE"
+        }
     }
 
     /** Drops the current connection so the loop connects again (used when the address changed). */
@@ -65,6 +73,15 @@ class MixerClient(
 
     fun sendMedia(action: String, sessionId: String = "") {
         val json = JSONObject().put("cmd", "media").put("action", action)
+        if (sessionId.isNotEmpty()) json.put("id", sessionId)
+        send(json)
+    }
+
+    fun sendMediaSeek(sessionId: String, posMs: Long) {
+        val json = JSONObject()
+            .put("cmd", "media")
+            .put("action", "seek")
+            .put("posMs", posMs.coerceAtLeast(0L))
         if (sessionId.isNotEmpty()) json.put("id", sessionId)
         send(json)
     }
@@ -97,6 +114,94 @@ class MixerClient(
         send(JSONObject().put("cmd", "discord").put("action", action))
     }
 
+    fun sendWindowKey(sessionId: String, app: String, appId: String, mixerId: String, title: String, key: String) {
+        send(
+            JSONObject()
+                .put("cmd", "win_input")
+                .put("action", "key")
+                .put("id", sessionId)
+                .put("app", app)
+                .put("appId", appId)
+                .put("mixerId", mixerId)
+                .put("title", title)
+                .put("key", key)
+        )
+    }
+
+    fun sendWindowText(sessionId: String, app: String, appId: String, mixerId: String, title: String, text: String) {
+        send(
+            JSONObject()
+                .put("cmd", "win_input")
+                .put("action", "text")
+                .put("id", sessionId)
+                .put("app", app)
+                .put("appId", appId)
+                .put("mixerId", mixerId)
+                .put("title", title)
+                .put("text", text)
+        )
+    }
+
+    fun sendWindowTouch(
+        action: String,
+        nx: Float,
+        ny: Float,
+        mode: String,
+        sessionId: String,
+        app: String,
+        appId: String,
+        mixerId: String,
+        title: String,
+        button: String = "left",
+        delta: Int = 0
+    ) {
+        send(
+            JSONObject()
+                .put("cmd", "win_input")
+                .put("action", action)
+                .put("nx", nx.toDouble())
+                .put("ny", ny.toDouble())
+                .put("mode", mode)
+                .put("id", sessionId)
+                .put("app", app)
+                .put("appId", appId)
+                .put("mixerId", mixerId)
+                .put("title", title)
+                .put("button", button)
+                .put("delta", delta)
+        )
+    }
+
+    fun sendTouchpadMove(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        send(
+            JSONObject()
+                .put("cmd", "win_input")
+                .put("action", "mouse_move")
+                .put("dx", dx)
+                .put("dy", dy)
+        )
+    }
+
+    fun sendTouchpadClick(button: String) {
+        send(
+            JSONObject()
+                .put("cmd", "win_input")
+                .put("action", "mouse_click")
+                .put("button", button)
+        )
+    }
+
+    fun sendTouchpadScroll(delta: Int) {
+        if (delta == 0) return
+        send(
+            JSONObject()
+                .put("cmd", "win_input")
+                .put("action", "mouse_scroll")
+                .put("delta", delta)
+        )
+    }
+
     fun setActiveTab(tab: Int) {
         activeTab = tab
         sendConfig()
@@ -105,14 +210,15 @@ class MixerClient(
     /** Sends tab-aware visualizer / battery-saver config to Windows ControlServer. */
     fun sendConfig() {
         val wantApps = activeTab == 1 || activeTab == 2   // MIXER or MEDIA
-        val wantMedia = activeTab == 2                    // MEDIA only
+        val wantMini = RetroTheme.getDesign(store.designId).showMiniPlayer
+        val wantMedia = activeTab == 2 || wantMini        // MEDIA tab or active Sticky Mini-Player
         val wantDeck = activeTab == 5                     // DECK only
         val wantDiscord = activeTab == 6                  // DISCORD only
         val meters = wantApps && store.visualizers
         val lowPower = store.lowPowerMode
         val intervalMs = when {
             wantDiscord -> if (lowPower) 1500 else 600
-            !wantApps && !wantMedia -> 2000               // AUDIO / POWER / SETTINGS / DECK: light sync
+            !wantApps && activeTab != 2 -> 2000           // AUDIO / POWER / SETTINGS / DECK: light sync
             lowPower -> 1500
             !meters -> 1000
             else -> 250
@@ -125,7 +231,7 @@ class MixerClient(
                 .put("deck", wantDeck)
                 .put("discord", wantDiscord)
                 .put("meters", meters)
-                .put("sendArt", wantMedia && !lowPower)
+                .put("sendArt", activeTab == 2 && !lowPower)
                 .put("intervalMs", intervalMs)
         )
     }
@@ -153,18 +259,18 @@ class MixerClient(
         while (running) {
             val host = getHost().trim()
             if (host.isEmpty()) {
-                MixerState.status = "NO PC"
+                if (isOwner()) MixerState.status = "NO PC"
                 if (!pause(1000)) break
                 continue
             }
 
             if (!store.paired) {
-                MixerState.status = "NOT PAIRED"
+                if (isOwner()) MixerState.status = "NOT PAIRED"
                 if (!pause(1000)) break
                 continue
             }
 
-            MixerState.status = "CONNECTING..."
+            if (isOwner()) MixerState.status = "CONNECTING..."
             try {
                 val sock = Socket()
                 sock.tcpNoDelay = true
@@ -178,8 +284,10 @@ class MixerClient(
                 sock.soTimeout = 8000
                 sendConfig()
 
-                MixerState.connected = true
-                MixerState.status = "LIVE"
+                if (isOwner()) {
+                    MixerState.connected = true
+                    MixerState.status = "LIVE"
+                }
 
                 val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
                 while (running) {
@@ -191,23 +299,23 @@ class MixerClient(
             } catch (e: Exception) {
                 if (running) failures++
             } finally {
-                MixerState.connected = false
+                if (isOwner()) MixerState.connected = false
                 try { socket?.close() } catch (_: IOException) { }
                 socket = null
             }
 
             if (!running) break
             if (!store.paired) continue
-            MixerState.status = "LINK LOST - RETRYING"
+            if (isOwner()) MixerState.status = "LINK LOST - RETRYING"
 
             if (failures >= 3) {
                 failures = 0
-                MixerState.status = "SEARCHING FOR PC..."
+                if (isOwner()) MixerState.status = "SEARCHING FOR PC..."
                 rediscover()
             }
             if (!pause(1500)) break
         }
-        MixerState.connected = false
+        if (isOwner()) MixerState.connected = false
     }
 
     private fun rediscover() {
@@ -229,9 +337,12 @@ class MixerClient(
         }
 
     private fun handle(line: String) {
+        if (!isOwner()) return
         try {
             val obj = JSONObject(line)
             if (obj.optString("type") != "state") return
+            MixerState.connected = true
+            MixerState.status = "LIVE"
 
             val m = obj.optJSONObject("master")
             if (m != null) {
@@ -289,12 +400,17 @@ class MixerClient(
                     parsed.add(
                         MediaInfo(
                             id = id,
+                            appId = med.optString("appId", ""),
                             app = med.optString("app", ""),
                             emblem = med.optString("emblem", "none"),
                             mixerId = med.optString("mixerId", ""),
                             title = med.optString("title", ""),
                             artist = med.optString("artist", ""),
                             playing = med.optBoolean("playing", false),
+                            posMs = med.optLong("posMs", 0L),
+                            durMs = med.optLong("durMs", 0L),
+                            canSeek = med.optBoolean("canSeek", false),
+                            receivedAtMs = SystemClock.uptimeMillis(),
                             artHash = artHash,
                             art = bitmap
                         )

@@ -25,14 +25,20 @@ public sealed class AppSettings
     /// <summary>Allow paired phones to lock, sleep, or shut down this PC remotely.</summary>
     public bool AllowRemotePower { get; set; } = true;
 
-    /// <summary>Windows UI color theme ("matrix", "amber", "cyan", "crimson", "vapor", "purple", "solar", "mint", "cobalt", "mono").</summary>
-    public string ThemeId { get; set; } = "matrix";
+    /// <summary>Windows UI design layout preset ("liquid-studio", "studio-hardware", "obsidian-glass", "midnight-acoustic", "neo-cyber", "bento-deck", "pro-console", "zen-split").</summary>
+    public string DesignId { get; set; } = "liquid-studio";
+
+    /// <summary>Windows UI color palette id (14 modern dark &amp; light palettes).</summary>
+    public string ThemeId { get; set; } = "glacier";
+
+    /// <summary>Liquid Glass intensity: "accent" (Here &amp; There), "full" (Full Glass), or "matte" (Solid Matte).</summary>
+    public string GlassMode { get; set; } = "accent";
 
     /// <summary>Pure black #000000 background for OLED monitors.</summary>
     public bool OledBlack { get; set; }
 
-    /// <summary>Show CRT scanline overlay in the Windows UI.</summary>
-    public bool ShowScanlines { get; set; } = true;
+    /// <summary>Show subtle CRT scanline overlay in the Windows UI.</summary>
+    public bool ShowScanlines { get; set; } = false;
 
     /// <summary>Custom Stream Deck shortcut buttons synced to the phone's DECK tab.</summary>
     public List<DeckButton>? DeckButtons { get; set; }

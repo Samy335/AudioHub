@@ -71,9 +71,18 @@ class MainActivity : Activity() {
         val title: TextView,
         val artist: TextView,
         val playState: TextView,
+        val pacman: PacmanProgressView,
+        val timePos: TextView,
+        val timeDur: TextView,
         val prevBtn: Button,
         val playPauseBtn: Button,
         val nextBtn: Button,
+        val rewBtn: Button,
+        val fullBtn: Button,
+        val ccBtn: Button,
+        val fwdBtn: Button,
+        val watchBtn: Button,
+        val remoteBtn: Button,
         val volLabel: TextView,
         val volPercent: TextView,
         val volMeter: LedMeterView,
@@ -81,6 +90,9 @@ class MainActivity : Activity() {
         val volMute: Button
     ) {
         var mixerId: String = ""
+        var appName: String = ""
+        var appId: String = ""
+        var mediaTitle: String = ""
         var dragging = false
         var lastTouch = 0L
         var lastSent = 0L
@@ -89,6 +101,14 @@ class MainActivity : Activity() {
     }
 
     private lateinit var rootContainer: View
+    private var mainColumn: LinearLayout? = null
+    private var tabBarContainer: View? = null
+    private var bottomDockHost: android.widget.FrameLayout? = null
+    private var miniPlayerPill: View? = null
+    private var miniPlayerText: TextView? = null
+    private var miniPlayPauseBtn: Button? = null
+    private var miniWatchBtn: Button? = null
+    private var miniSession: MediaInfo? = null
     private lateinit var appTitle: TextView
     private lateinit var appSubtitle: TextView
     private lateinit var headerDivider: View
@@ -164,7 +184,26 @@ class MainActivity : Activity() {
     private lateinit var discordMembersList: LinearLayout
     private var lastDiscordMembersKey = ""
 
-    // Settings tab
+    // Settings tab + Design Studio (Live Preview before Apply)
+    private lateinit var previewStatusText: TextView
+    private lateinit var designPreview: DesignPreviewView
+    private lateinit var applyDesignBtn: Button
+    private lateinit var resetPreviewBtn: Button
+    private lateinit var designPresetRow: LinearLayout
+    private lateinit var designColorsHeading: TextView
+    private lateinit var designColorRow: LinearLayout
+    private lateinit var glassAccentBtn: Button
+    private lateinit var glassFullBtn: Button
+    private lateinit var glassMatteBtn: Button
+    private lateinit var timelinePreviewBox: View
+    private lateinit var timelineLivePreview: PacmanProgressView
+    private lateinit var timelinePreviewPos: TextView
+    private lateinit var timelinePreviewHint: TextView
+    private lateinit var timelineStyleRow: LinearLayout
+    private lateinit var customCharPanel: View
+    private lateinit var customCharPresetRow: LinearLayout
+    private lateinit var customCharInput: EditText
+    private lateinit var customTrailRow: LinearLayout
     private lateinit var visualizersCheck: android.widget.CheckBox
     private lateinit var lowPowerCheck: android.widget.CheckBox
     private lateinit var scanlinesCheck: android.widget.CheckBox
@@ -183,7 +222,19 @@ class MainActivity : Activity() {
     private lateinit var compactModeCheck: android.widget.CheckBox
     private lateinit var callsignInput: EditText
     private lateinit var settingsSummary: TextView
-    private var uiAppearance: UiAppearance = UiAppearance(RetroTheme.palettes[0], 8f, "outline", false, true)
+
+    // Staged Design Studio preview selections (committed only when user taps Apply Design)
+    private var previewDesignId: String = "liquid-studio"
+    private var previewThemeId: String = "glacier"
+    private var previewGlassMode: String = "accent"
+    private var previewAccentId: String = "auto"
+    private var previewOledBlack: Boolean = false
+    private var previewTimelineStyle: String = "pacman"
+    private var previewCustomChar: String = "⚡"
+    private var previewCustomTrail: String = "dots"
+    private var updatingCustomCharInput: Boolean = false
+
+    private var uiAppearance: UiAppearance = RetroTheme.resolveCustom("liquid-studio", "glacier", "accent")
     private val activePalette: RetroPalette get() = uiAppearance.palette
 
     private lateinit var store: PcStore
@@ -218,6 +269,13 @@ class MainActivity : Activity() {
         tab = savedInstanceState?.getInt("tab", TAB_AUDIO) ?: TAB_AUDIO
 
         rootContainer = findViewById(R.id.rootContainer)
+        mainColumn = findViewById(R.id.mainColumn)
+        tabBarContainer = findViewById(R.id.tabBarContainer)
+        bottomDockHost = findViewById(R.id.bottomDockHost)
+        miniPlayerPill = findViewById(R.id.miniPlayerPill)
+        miniPlayerText = findViewById(R.id.miniPlayerText)
+        miniPlayPauseBtn = findViewById(R.id.miniPlayPauseBtn)
+        miniWatchBtn = findViewById(R.id.miniWatchBtn)
         appTitle = findViewById(R.id.appTitle)
         appSubtitle = findViewById(R.id.appSubtitle)
         headerDivider = findViewById(R.id.headerDivider)
@@ -287,6 +345,25 @@ class MainActivity : Activity() {
         discordLastEvent = findViewById(R.id.discordLastEvent)
         discordMembersEmpty = findViewById(R.id.discordMembersEmpty)
         discordMembersList = findViewById(R.id.discordMembersList)
+        previewStatusText = findViewById(R.id.previewStatusText)
+        designPreview = findViewById(R.id.designPreview)
+        applyDesignBtn = findViewById(R.id.applyDesignBtn)
+        resetPreviewBtn = findViewById(R.id.resetPreviewBtn)
+        designPresetRow = findViewById(R.id.designPresetRow)
+        designColorsHeading = findViewById(R.id.designColorsHeading)
+        designColorRow = findViewById(R.id.designColorRow)
+        glassAccentBtn = findViewById(R.id.glassAccentBtn)
+        glassFullBtn = findViewById(R.id.glassFullBtn)
+        glassMatteBtn = findViewById(R.id.glassMatteBtn)
+        timelinePreviewBox = findViewById(R.id.timelinePreviewBox)
+        timelineLivePreview = findViewById(R.id.timelineLivePreview)
+        timelinePreviewPos = findViewById(R.id.timelinePreviewPos)
+        timelinePreviewHint = findViewById(R.id.timelinePreviewHint)
+        timelineStyleRow = findViewById(R.id.timelineStyleRow)
+        customCharPanel = findViewById(R.id.customCharPanel)
+        customCharPresetRow = findViewById(R.id.customCharPresetRow)
+        customCharInput = findViewById(R.id.customCharInput)
+        customTrailRow = findViewById(R.id.customTrailRow)
         visualizersCheck = findViewById(R.id.visualizersCheck)
         lowPowerCheck = findViewById(R.id.lowPowerCheck)
         scanlinesCheck = findViewById(R.id.scanlinesCheck)
@@ -305,6 +382,15 @@ class MainActivity : Activity() {
         compactModeCheck = findViewById(R.id.compactModeCheck)
         callsignInput = findViewById(R.id.callsignInput)
         settingsSummary = findViewById(R.id.settingsSummary)
+
+        miniPlayerText?.setOnClickListener { selectTab(TAB_REMOTE) }
+        miniPlayPauseBtn?.setOnClickListener {
+            miniSession?.let { mixerClient?.sendMedia("play_pause", it.id) }
+        }
+        miniWatchBtn?.setOnClickListener {
+            miniSession?.let { s -> launchWatch(s.id, s.app, s.appId, s.mixerId, s.title) }
+        }
+
         setupRemoteControls()
         setupDeckAndDiscordControls()
         setupSettingsControls()
@@ -416,24 +502,71 @@ class MainActivity : Activity() {
     }
 
     private fun styleTab(button: Button, on: Boolean) {
+        val face = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
+        button.typeface = android.graphics.Typeface.create(face, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         button.background = RetroTheme.makeTabDrawable(uiAppearance, on, resources.displayMetrics.density)
-        button.setTextColor(if (on) getColor(R.color.black) else activePalette.accent)
+        button.setTextColor(if (on) activePalette.onAccent else activePalette.muted)
     }
 
     // ---------------------------------------------------------------- screen
 
     private fun refresh() {
-        cursor.visibility = if ((ticks / 6) % 2 == 0) View.VISIBLE else View.INVISIBLE
+        if (uiAppearance.design.useMonoFont) {
+            cursor.visibility = if ((ticks / 6) % 2 == 0) View.VISIBLE else View.INVISIBLE
+        } else {
+            cursor.visibility = View.GONE
+        }
 
         render(sysButton, sysStatus, sysMeter, StreamState.sysRunning, StreamState.sysStatus, StreamState.sysLevel)
         render(micButton, micStatus, micMeter, StreamState.micRunning, StreamState.micStatus, StreamState.micLevel)
         render(pcButton, pcStatus, pcMeter, StreamState.pcRunning, StreamState.pcStatus, StreamState.pcLevel)
         renderPairing()
+        renderMiniPlayer()
         if (tab == TAB_MIXER) renderMixer()
         if (tab == TAB_REMOTE) renderRemote()
         if (tab == TAB_DECK) renderDeck()
         if (tab == TAB_DISCORD) renderDiscord()
         if (tab == TAB_POWER) renderPower()
+    }
+
+    private fun renderMiniPlayer() {
+        val pill = miniPlayerPill ?: return
+        if (!MixerState.connected || !uiAppearance.design.showMiniPlayer || tab == TAB_REMOTE) {
+            pill.visibility = View.GONE
+            miniSession = null
+            return
+        }
+        val active = MixerState.mediaSessions.firstOrNull { it.playing }
+            ?: MixerState.mediaSessions.firstOrNull { it.title.isNotEmpty() }
+        if (active == null) {
+            pill.visibility = View.GONE
+            miniSession = null
+            return
+        }
+        miniSession = active
+        pill.visibility = View.VISIBLE
+        val appTag = active.app.ifEmpty { "Media" }
+        val title = active.title.ifEmpty { appTag }
+        val dot = if (active.playing) "●" else "◌"
+        miniPlayerText?.text = "$dot $appTag · $title"
+        miniPlayerText?.setTextColor(activePalette.text)
+        miniPlayPauseBtn?.text = if (active.playing) "||" else "▶"
+    }
+
+    private fun launchWatch(sessionId: String, appName: String, appId: String, mixerId: String, title: String) {
+        val host = hostInput.text.toString().trim().ifEmpty { store.host }
+        if (host.isEmpty() || !store.paired) {
+            toast("CONNECT & PAIR WITH PC FIRST")
+            return
+        }
+        val watchIntent = Intent(this, MediaWatchActivity::class.java)
+            .putExtra(MediaWatchActivity.EXTRA_HOST, host)
+            .putExtra(MediaWatchActivity.EXTRA_SESSION_ID, sessionId)
+            .putExtra(MediaWatchActivity.EXTRA_APP, appName)
+            .putExtra(MediaWatchActivity.EXTRA_APP_ID, appId)
+            .putExtra(MediaWatchActivity.EXTRA_MIXER_ID, mixerId)
+            .putExtra(MediaWatchActivity.EXTRA_TITLE, title)
+        startActivity(watchIntent)
     }
 
     // ---------------------------------------------------------------- pairing
@@ -448,7 +581,7 @@ class MainActivity : Activity() {
         pairButton.text = if (pairing) "[ ... ]" else if (paired) "[ RE-PAIR ]" else "[ PAIR ]"
         val text = pairMessage ?: if (paired) "PAIRED. THIS PHONE CAN CONNECT." else "NOT PAIRED. TYPE THE CODE SHOWN ON THE PC."
         pairStatus.text = "> $text"
-        pairStatus.setTextColor(getColor(if (paired) R.color.green else R.color.amber))
+        pairStatus.setTextColor(if (paired) activePalette.accent else activePalette.secondary)
     }
 
     private fun pairNow() {
@@ -493,13 +626,11 @@ class MainActivity : Activity() {
         button.text = if (running) "[ STOP ]" else "[ START ]"
         status.text = "> $text"
         status.setTextColor(
-            getColor(
-                when {
-                    text.startsWith("LIVE") -> R.color.green
-                    running -> R.color.amber
-                    else -> R.color.muted
-                }
-            )
+            when {
+                text.startsWith("LIVE") -> activePalette.accent
+                running -> activePalette.secondary
+                else -> activePalette.muted
+            }
         )
         val showMeters = store.visualizers
         meter.visibility = if (showMeters) View.VISIBLE else View.GONE
@@ -607,7 +738,7 @@ class MainActivity : Activity() {
     private fun bindRow(row: MixerRow, app: MixerApp) {
         val live = app.active || app.id == "master"
         row.name.text = app.name.uppercase()
-        row.name.setTextColor(getColor(if (live) R.color.amber else R.color.muted))
+        row.name.setTextColor(if (live) activePalette.text else activePalette.muted)
 
         // Don't fight the finger: ignore the PC's values while dragging and for a moment afterwards.
         val settling = row.dragging || SystemClock.uptimeMillis() - row.lastTouch < 700
@@ -705,8 +836,8 @@ class MainActivity : Activity() {
         sessions.forEachIndexed { index, session ->
             val card = mediaCards.getOrPut(session.id) { createMediaCard(session.id) }
             if (mediaList.getChildAt(index) !== card.view) {
-                (card.view.parent as? LinearLayout)?.removeView(card.view)
-                mediaList.addView(card.view, index)
+                (card.view.parent as? android.view.ViewGroup)?.removeView(card.view)
+                mediaList.addView(card.view, index.coerceAtMost(mediaList.childCount))
             }
             bindMediaCard(card, index + 1, session)
         }
@@ -724,9 +855,18 @@ class MainActivity : Activity() {
             title = view.findViewById(R.id.cardTitle),
             artist = view.findViewById(R.id.cardArtist),
             playState = view.findViewById(R.id.cardPlayState),
+            pacman = view.findViewById(R.id.cardPacman),
+            timePos = view.findViewById(R.id.cardTimePos),
+            timeDur = view.findViewById(R.id.cardTimeDur),
             prevBtn = view.findViewById(R.id.cardPrevBtn),
             playPauseBtn = view.findViewById(R.id.cardPlayPauseBtn),
             nextBtn = view.findViewById(R.id.cardNextBtn),
+            rewBtn = view.findViewById(R.id.cardRewBtn),
+            fullBtn = view.findViewById(R.id.cardFullBtn),
+            ccBtn = view.findViewById(R.id.cardCcBtn),
+            fwdBtn = view.findViewById(R.id.cardFwdBtn),
+            watchBtn = view.findViewById(R.id.cardWatchBtn),
+            remoteBtn = view.findViewById(R.id.cardRemoteBtn),
             volLabel = view.findViewById(R.id.cardVolLabel),
             volPercent = view.findViewById(R.id.cardVolPercent),
             volMeter = view.findViewById(R.id.cardVolMeter),
@@ -735,9 +875,51 @@ class MainActivity : Activity() {
         )
         RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
 
+        card.pacman.onLivePosition = { posMs, durMs, _ ->
+            card.timePos.text = PacmanProgressView.formatTime(posMs)
+            card.timeDur.text = if (durMs > 0L) PacmanProgressView.formatTime(durMs) else "LIVE"
+        }
+        card.pacman.onSeek = { targetMs ->
+            mixerClient?.sendMediaSeek(sessionId, targetMs)
+        }
+
         card.prevBtn.setOnClickListener { mixerClient?.sendMedia("prev", sessionId) }
         card.playPauseBtn.setOnClickListener { mixerClient?.sendMedia("play_pause", sessionId) }
         card.nextBtn.setOnClickListener { mixerClient?.sendMedia("next", sessionId) }
+        card.rewBtn.setOnClickListener {
+            val m = MixerState.mediaSessions.firstOrNull { it.id == sessionId }
+            if (m != null && m.durMs > 0L && m.canSeek) {
+                val target = (card.pacman.currentDisplayPosMs() - 10_000L).coerceIn(0L, m.durMs)
+                card.pacman.setTimeline(target, m.durMs, m.playing, true)
+                mixerClient?.sendMediaSeek(sessionId, target)
+            } else {
+                mixerClient?.sendWindowKey(sessionId, card.appName, card.appId, card.mixerId, card.mediaTitle, "LEFT")
+            }
+        }
+        card.fwdBtn.setOnClickListener {
+            val m = MixerState.mediaSessions.firstOrNull { it.id == sessionId }
+            if (m != null && m.durMs > 0L && m.canSeek) {
+                val target = (card.pacman.currentDisplayPosMs() + 10_000L).coerceIn(0L, m.durMs)
+                card.pacman.setTimeline(target, m.durMs, m.playing, true)
+                mixerClient?.sendMediaSeek(sessionId, target)
+            } else {
+                mixerClient?.sendWindowKey(sessionId, card.appName, card.appId, card.mixerId, card.mediaTitle, "RIGHT")
+            }
+        }
+        card.fullBtn.setOnClickListener {
+            mixerClient?.sendWindowKey(sessionId, card.appName, card.appId, card.mixerId, card.mediaTitle, "FULLSCREEN")
+            toast("Fullscreen (F)")
+        }
+        card.ccBtn.setOnClickListener {
+            mixerClient?.sendWindowKey(sessionId, card.appName, card.appId, card.mixerId, card.mediaTitle, "CAPTIONS")
+            toast("Captions toggled")
+        }
+        card.watchBtn.setOnClickListener {
+            launchWatch(sessionId, card.appName, card.appId, card.mixerId, card.mediaTitle)
+        }
+        card.remoteBtn.setOnClickListener {
+            showWindowRemoteDialog(sessionId, card.appName, card.appId, card.mixerId, card.mediaTitle)
+        }
 
         card.volSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -781,6 +963,9 @@ class MainActivity : Activity() {
 
     private fun bindMediaCard(card: MediaCard, number: Int, m: MediaInfo) {
         card.mixerId = m.mixerId
+        card.appName = m.app
+        card.appId = m.appId
+        card.mediaTitle = m.title
         val appLabel = m.app.ifEmpty { "MEDIA" }.uppercase()
         val (emblemColor, glyph) = emblemStyle(m.emblem)
 
@@ -807,6 +992,7 @@ class MainActivity : Activity() {
         card.artist.text = m.artist.ifEmpty { appLabel }
         card.playState.text = if (m.playing) "> PLAYING" else "> PAUSED"
         card.playState.setTextColor(getColor(if (m.playing) R.color.green else R.color.amber))
+        card.pacman.setTimeline(m.posMs, m.durMs, m.playing, m.canSeek, m.receivedAtMs)
         card.playPauseBtn.text = if (m.playing) "[ || PAUSE ]" else "[ > PLAY ]"
 
         // Independent app-only volume slider (never touches PC master volume).
@@ -860,16 +1046,16 @@ class MainActivity : Activity() {
         ) {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
-                v.setTextColor(getColor(R.color.green))
-                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.setTextColor(activePalette.accent)
+                v.typeface = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
                 v.textSize = 13f
                 return v
             }
             override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val v = super.getDropDownView(position, convertView, parent) as TextView
-                v.setTextColor(getColor(R.color.text))
-                v.setBackgroundColor(getColor(R.color.panel))
-                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.setTextColor(activePalette.text)
+                v.setBackgroundColor(activePalette.panel)
+                v.typeface = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
                 v.textSize = 13f
                 val pad = (12 * resources.displayMetrics.density).roundToInt()
                 v.setPadding(pad, pad, pad, pad)
@@ -913,7 +1099,7 @@ class MainActivity : Activity() {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
                 v.setTextColor(activePalette.accent)
-                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.typeface = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
                 v.textSize = 13f
                 val pad = (8 * resources.displayMetrics.density).roundToInt()
                 v.setPadding(pad, pad, pad, pad)
@@ -924,13 +1110,77 @@ class MainActivity : Activity() {
                 val v = super.getDropDownView(position, convertView, parent) as TextView
                 v.setTextColor(activePalette.text)
                 v.setBackgroundColor(activePalette.panel)
-                v.typeface = android.graphics.Typeface.MONOSPACE
+                v.typeface = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
                 v.textSize = 13f
                 val pad = (12 * resources.displayMetrics.density).roundToInt()
                 v.setPadding(pad, pad, pad, pad)
                 return v
             }
         }
+
+    private fun showWindowRemoteDialog(sessionId: String, appName: String, appId: String, mixerId: String, title: String) {
+        if (!MixerState.connected) {
+            toast("CONNECT TO YOUR PC FIRST")
+            return
+        }
+        val view = layoutInflater.inflate(R.layout.dialog_window_remote, null)
+        RetroTheme.applyToTree(view, uiAppearance, resources.displayMetrics.density)
+
+        val titleTv = view.findViewById<TextView>(R.id.remoteDlgTitle)
+        val touchpad = view.findViewById<TouchpadView>(R.id.remoteTouchpad)
+        val textInput = view.findViewById<EditText>(R.id.remoteTextInput)
+        val appLabel = appName.ifEmpty { "PC WINDOW" }.uppercase()
+        titleTv.text = "REMOTE · $appLabel"
+        touchpad.applyPalette(activePalette)
+
+        // Focus target window immediately so hotkeys & typing hit it right away
+        mixerClient?.sendWindowKey(sessionId, appName, appId, mixerId, title, "FOCUS")
+
+        touchpad.onMove = { dx, dy -> mixerClient?.sendTouchpadMove(dx, dy) }
+        touchpad.onClick = { btn -> mixerClient?.sendTouchpadClick(btn) }
+        touchpad.onScroll = { delta -> mixerClient?.sendTouchpadScroll(delta) }
+
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        view.findViewById<Button>(R.id.remoteFocusBtn).setOnClickListener {
+            mixerClient?.sendWindowKey(sessionId, appName, appId, mixerId, title, "FOCUS")
+            toast("Focused $appLabel")
+        }
+        view.findViewById<Button>(R.id.remoteCloseBtn).setOnClickListener { dialog.dismiss() }
+        view.findViewById<Button>(R.id.remoteLeftClickBtn).setOnClickListener { mixerClient?.sendTouchpadClick("left") }
+        view.findViewById<Button>(R.id.remoteDblClickBtn).setOnClickListener { mixerClient?.sendTouchpadClick("double") }
+        view.findViewById<Button>(R.id.remoteRightClickBtn).setOnClickListener { mixerClient?.sendTouchpadClick("right") }
+
+        fun sendKey(k: String) {
+            mixerClient?.sendWindowKey(sessionId, appName, appId, mixerId, title, k)
+        }
+        view.findViewById<Button>(R.id.remoteKeyRew).setOnClickListener { sendKey("J") }
+        view.findViewById<Button>(R.id.remoteKeySpace).setOnClickListener { sendKey("SPACE") }
+        view.findViewById<Button>(R.id.remoteKeyFwd).setOnClickListener { sendKey("L") }
+        view.findViewById<Button>(R.id.remoteKeyFull).setOnClickListener { sendKey("FULLSCREEN") }
+        view.findViewById<Button>(R.id.remoteKeyCc).setOnClickListener { sendKey("CAPTIONS") }
+        view.findViewById<Button>(R.id.remoteKeyMute).setOnClickListener { sendKey("M") }
+        view.findViewById<Button>(R.id.remoteKeyEsc).setOnClickListener { sendKey("ESC") }
+        view.findViewById<Button>(R.id.remoteKeyEnter).setOnClickListener { sendKey("ENTER") }
+        view.findViewById<Button>(R.id.remoteBackKeyBtn).setOnClickListener { sendKey("BACK") }
+
+        fun sendTypedText() {
+            val txt = textInput.text.toString()
+            if (txt.isNotEmpty()) {
+                mixerClient?.sendWindowText(sessionId, appName, appId, mixerId, title, txt)
+                textInput.setText("")
+            }
+        }
+        view.findViewById<Button>(R.id.remoteSendTextBtn).setOnClickListener { sendTypedText() }
+        textInput.setOnEditorActionListener { _, _, _ ->
+            sendTypedText()
+            sendKey("ENTER")
+            true
+        }
+
+        dialog.show()
+    }
 
     private fun showRetroConfirm(
         title: String,
@@ -1360,7 +1610,7 @@ class MainActivity : Activity() {
         for (m in members) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setBackgroundColor(getColor(R.color.black))
+                setBackgroundColor(activePalette.surface2)
                 val padH = (10 * dp).roundToInt()
                 val padV = (8 * dp).roundToInt()
                 setPadding(padH, padV, padH, padV)
@@ -1370,9 +1620,9 @@ class MainActivity : Activity() {
             }
             val nameTv = TextView(this).apply {
                 text = m.name.uppercase()
-                typeface = android.graphics.Typeface.MONOSPACE
+                typeface = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
                 textSize = 13f
-                setTextColor(getColor(R.color.text))
+                setTextColor(activePalette.text)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
             val badgeText = when {
@@ -1430,11 +1680,91 @@ class MainActivity : Activity() {
         showDiscordTabCheck.setOnCheckedChangeListener { _, on -> store.showTabDiscord = on; applyTabVisibility() }
         showPowerTabCheck.setOnCheckedChangeListener { _, on -> store.showTabPower = on; applyTabVisibility() }
 
-        // OLED pure black + compact density + custom callsign
-        oledBlackCheck.isChecked = store.oledBlack
-        oledBlackCheck.setOnCheckedChangeListener { _, on ->
-            store.oledBlack = on
+        // Staged Design Studio preview state (applied only when user taps Apply Design)
+        previewDesignId = store.designId
+        previewThemeId = store.themeId
+        previewGlassMode = store.glassMode
+        previewAccentId = store.accentOverrideId
+        previewOledBlack = store.oledBlack
+        previewTimelineStyle = store.timelineStyle
+        previewCustomChar = store.timelineCustomChar
+        previewCustomTrail = store.timelineCustomTrail
+
+        // Live animated & scrubbable demo timeline strip inside Design Studio
+        timelineLivePreview.demoLoop = true
+        timelineLivePreview.onLivePosition = { posMs, durMs, _ ->
+            timelinePreviewPos.text = PacmanProgressView.formatTime(posMs)
+            timelinePreviewHint.text = "Drag to test · ${PacmanProgressView.formatTime(durMs)}"
+        }
+        timelineLivePreview.setTimeline(102_000L, 238_000L, isPlaying = true, seekable = true)
+
+        updatingCustomCharInput = true
+        customCharInput.setText(previewCustomChar)
+        updatingCustomCharInput = false
+        customCharInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (updatingCustomCharInput) return
+                val typed = s?.toString()?.trim() ?: ""
+                val nextChar = if (typed.isNotEmpty()) typed else "⚡"
+                if (nextChar != previewCustomChar) {
+                    previewCustomChar = nextChar
+                    renderDesignStudio()
+                }
+            }
+        })
+
+        applyDesignBtn.setOnClickListener {
+            store.designId = previewDesignId
+            store.themeId = previewThemeId
+            store.glassMode = previewGlassMode
+            store.accentOverrideId = previewAccentId
+            store.oledBlack = previewOledBlack
+            store.timelineStyle = previewTimelineStyle
+            store.timelineCustomChar = previewCustomChar
+            store.timelineCustomTrail = previewCustomTrail
             applyThemeAndAnimations()
+            mixerClient?.sendConfig()
+            val d = RetroTheme.getDesign(store.designId)
+            val t = RetroTheme.getTimelineStyle(store.timelineStyle)
+            toast("Applied ${d.name} · ${t.shortLabel} Timeline")
+        }
+
+        resetPreviewBtn.setOnClickListener {
+            previewDesignId = store.designId
+            previewThemeId = store.themeId
+            previewGlassMode = store.glassMode
+            previewAccentId = store.accentOverrideId
+            previewOledBlack = store.oledBlack
+            previewTimelineStyle = store.timelineStyle
+            previewCustomChar = store.timelineCustomChar
+            previewCustomTrail = store.timelineCustomTrail
+            oledBlackCheck.isChecked = previewOledBlack
+            updatingCustomCharInput = true
+            customCharInput.setText(previewCustomChar)
+            updatingCustomCharInput = false
+            renderDesignStudio()
+        }
+
+        glassAccentBtn.setOnClickListener {
+            previewGlassMode = "accent"
+            renderDesignStudio()
+        }
+        glassFullBtn.setOnClickListener {
+            previewGlassMode = "full"
+            renderDesignStudio()
+        }
+        glassMatteBtn.setOnClickListener {
+            previewGlassMode = "matte"
+            renderDesignStudio()
+        }
+
+        // OLED pure black (previewed live before Apply) + compact density + custom callsign
+        oledBlackCheck.isChecked = previewOledBlack
+        oledBlackCheck.setOnClickListener {
+            previewOledBlack = oledBlackCheck.isChecked
+            renderDesignStudio()
         }
 
         compactModeCheck.isChecked = store.compactMode
@@ -1450,7 +1780,7 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {
                 val txt = s?.toString()?.trim() ?: ""
                 store.customCallsign = txt
-                appSubtitle.text = if (txt.isNotEmpty()) txt.uppercase() else "PHONE LINK // V2.1"
+                appSubtitle.text = if (txt.isNotEmpty()) txt.uppercase() else "${uiAppearance.design.name} · V2.2"
             }
         })
 
@@ -1515,13 +1845,346 @@ class MainActivity : Activity() {
         applyThemeAndAnimations()
     }
 
-    private fun renderThemeSwatches() {
-        val dp = resources.displayMetrics.density
-        val r = uiAppearance.cornerRadiusDp * dp
-        val selectedTheme = store.themeId
-        val selectedAccent = store.accentOverrideId
+    private fun contrastTextFor(bgColor: Int): Int {
+        val lum = (0.299 * Color.red(bgColor) + 0.587 * Color.green(bgColor) + 0.114 * Color.blue(bgColor)) / 255.0
+        return if (lum > 0.56) Color.parseColor("#080B10") else Color.WHITE
+    }
 
-        // 2-column theme palette swatches
+    private fun renderDesignStudio() {
+        val dp = resources.displayMetrics.density
+        val r = (uiAppearance.cornerRadiusDp.coerceIn(8f, 14f)) * dp
+        val face = if (uiAppearance.design.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
+
+        val previewUi = RetroTheme.resolveCustom(
+            designId = previewDesignId,
+            themeId = previewThemeId,
+            glassMode = previewGlassMode,
+            accentOverrideId = previewAccentId,
+            oledBlack = previewOledBlack,
+            cornerStyle = store.cornerStyle,
+            buttonStyle = store.buttonStyle,
+            compactMode = store.compactMode,
+            animationStyle = store.animationStyle,
+            timelineStyle = previewTimelineStyle,
+            timelineCustomChar = previewCustomChar,
+            timelineCustomTrail = previewCustomTrail
+        )
+        val stagedDesign = previewUi.design
+        val stagedPal = previewUi.palette
+        val stagedTimeline = RetroTheme.getTimelineStyle(previewTimelineStyle)
+        designPreview.setPreview(previewUi)
+
+        // Sync live animated timeline preview bar with staged palette + timeline + custom char/trail!
+        timelinePreviewBox.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(stagedPal.panel)
+            val borderC = if (stagedPal.isLight) Color.argb(55, 15, 23, 42) else RetroTheme.withAlpha(stagedPal.accent, 115)
+            setStroke((1.2f * dp).roundToInt().coerceAtLeast(1), borderC)
+            cornerRadius = 12f * dp
+        }
+        timelinePreviewPos.setTextColor(stagedPal.accent)
+        timelinePreviewHint.setTextColor(stagedPal.muted)
+        timelineLivePreview.applyTheme(
+            stagedPal.accent,
+            stagedPal.accentDim,
+            stagedPal.secondary,
+            stagedPal.text,
+            stagedPal.ledOff,
+            stagedPal.isLight
+        )
+        timelineLivePreview.setTimelineStyle(previewTimelineStyle, previewCustomChar, previewCustomTrail)
+
+        val hasPending = previewDesignId != store.designId
+            || previewThemeId != store.themeId
+            || previewGlassMode != store.glassMode
+            || previewAccentId != store.accentOverrideId
+            || previewOledBlack != store.oledBlack
+            || previewTimelineStyle != store.timelineStyle
+            || previewCustomChar != store.timelineCustomChar
+            || previewCustomTrail != store.timelineCustomTrail
+
+        val glassLabel = when (previewGlassMode) {
+            "full" -> "Full Glass"
+            "matte" -> "Matte"
+            else -> "Glass"
+        }
+
+        previewStatusText.typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+        previewStatusText.text = if (hasPending) {
+            "Preview: ${stagedDesign.name} · ${stagedPal.displayName} · ${stagedTimeline.shortLabel} ($glassLabel)"
+        } else {
+            "Active: ${stagedDesign.name} · ${stagedPal.displayName} · ${stagedTimeline.shortLabel} ($glassLabel)"
+        }
+        previewStatusText.setTextColor(if (hasPending) activePalette.accent else activePalette.muted)
+
+        // Primary CTA button ("Apply Design") & Reset button
+        applyDesignBtn.isEnabled = hasPending
+        applyDesignBtn.alpha = if (hasPending) 1f else 0.48f
+        applyDesignBtn.typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+        applyDesignBtn.text = if (hasPending) "Apply Design" else "Applied ✓"
+        applyDesignBtn.setTextColor(stagedPal.onAccent)
+        applyDesignBtn.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(stagedPal.accent)
+            setStroke((1.2f * dp).roundToInt().coerceAtLeast(1), RetroTheme.withAlpha(Color.WHITE, 90))
+            cornerRadius = r
+        }
+
+        resetPreviewBtn.isEnabled = hasPending
+        resetPreviewBtn.alpha = if (hasPending) 1f else 0.45f
+
+        // 1. Horizontal cards for all 8 Modern Designs
+        designPresetRow.removeAllViews()
+        for (design in RetroTheme.designs) {
+            val isStaged = design.id == previewDesignId
+            val isApplied = design.id == store.designId
+            val defPal = RetroTheme.getPalette(design.defaultPaletteId)
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                val padH = (12 * dp).roundToInt()
+                val padV = (9 * dp).roundToInt()
+                setPadding(padH, padV, padH, padV)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(defPal.panel)
+                    val borderC = if (isStaged) defPal.accent else if (defPal.isLight) Color.argb(55, 15, 23, 42) else Color.argb(65, 255, 255, 255)
+                    setStroke(((if (isStaged) 2.5f else 1.1f) * dp).roundToInt().coerceAtLeast(1), borderC)
+                    cornerRadius = 12f * dp
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = (8 * dp).roundToInt() }
+                RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                setOnClickListener {
+                    previewDesignId = design.id
+                    previewThemeId = design.defaultPaletteId
+                    previewGlassMode = design.defaultGlass
+                    renderDesignStudio()
+                }
+            }
+
+            val titleTv = TextView(this).apply {
+                text = if (isApplied) "${design.name} ✓" else design.name
+                typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+                textSize = 12f
+                setTextColor(if (isStaged) defPal.accent else defPal.text)
+            }
+            val layoutBadge = when {
+                design.id == "bento-deck" -> "Top Glass Pill · Bento"
+                design.id == "studio-hardware" -> "Matte Hardware Dock"
+                design.id == "obsidian-glass" -> "Full Liquid Glass Dock"
+                !design.bottomDock -> "Top Glass Pill Bar"
+                else -> "Floating Glass Dock"
+            }
+            val subTv = TextView(this).apply {
+                text = layoutBadge
+                typeface = face
+                textSize = 10f
+                setTextColor(defPal.muted)
+            }
+            val dotsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (6 * dp).roundToInt() }
+            }
+            for (sigId in design.signaturePalettes) {
+                val sp = RetroTheme.getPalette(sigId)
+                val dot = View(this).apply {
+                    val sz = (9 * dp).roundToInt()
+                    layoutParams = LinearLayout.LayoutParams(sz, sz).apply { rightMargin = (5 * dp).roundToInt() }
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(sp.accent)
+                        setStroke((1 * dp).roundToInt().coerceAtLeast(1), RetroTheme.withAlpha(Color.WHITE, 90))
+                    }
+                }
+                dotsRow.addView(dot)
+            }
+            card.addView(titleTv)
+            card.addView(subTv)
+            card.addView(dotsRow)
+            designPresetRow.addView(card)
+        }
+
+        // 2. Curated signature colors for the currently staged design (4 signature palettes)
+        designColorsHeading.text = "2. CURATED COLORS FOR ${stagedDesign.name.uppercase()}"
+        designColorRow.removeAllViews()
+        for (pid in stagedDesign.signaturePalettes) {
+            val pal = RetroTheme.getPalette(pid)
+            val isSel = pal.id == previewThemeId
+            val chip = Button(this).apply {
+                tag = "swatch"
+                text = if (isSel) "● ${pal.displayName}" else pal.displayName
+                typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(if (isSel) pal.accent else pal.text)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = (38 * dp).roundToInt()
+                minimumHeight = (38 * dp).roundToInt()
+                val padH = (12 * dp).roundToInt()
+                setPadding(padH, 0, padH, 0)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(pal.panel)
+                    val borderC = if (isSel) pal.accent else if (pal.isLight) Color.argb(55, 15, 23, 42) else Color.argb(70, 255, 255, 255)
+                    setStroke(((if (isSel) 2.5f else 1.2f) * dp).roundToInt().coerceAtLeast(1), borderC)
+                    cornerRadius = 11f * dp
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = (7 * dp).roundToInt() }
+                RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                setOnClickListener {
+                    previewThemeId = pal.id
+                    renderDesignStudio()
+                }
+            }
+            designColorRow.addView(chip)
+        }
+
+        // 3. Liquid Glass Material mode selector buttons
+        fun styleGlassBtn(btn: Button, mode: String) {
+            val sel = previewGlassMode == mode
+            btn.typeface = android.graphics.Typeface.create(face, if (sel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            btn.isAllCaps = false
+            btn.setTextColor(if (sel) activePalette.onAccent else activePalette.text)
+            btn.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (sel) activePalette.accent else activePalette.surface2)
+                setStroke((1.2f * dp).roundToInt().coerceAtLeast(1), if (sel) activePalette.accent else RetroTheme.withAlpha(activePalette.muted, 95))
+                cornerRadius = 10f * dp
+            }
+        }
+        styleGlassBtn(glassAccentBtn, "accent")
+        styleGlassBtn(glassFullBtn, "full")
+        styleGlassBtn(glassMatteBtn, "matte")
+
+        // 4. Media Timeline Style Selector (10 Designs + Custom Any-Character / Trail Studio)
+        timelineStyleRow.removeAllViews()
+        for (ts in RetroTheme.timelineStyles) {
+            val isSel = ts.id == previewTimelineStyle
+            val isApplied = ts.id == store.timelineStyle
+            val chip = Button(this).apply {
+                tag = "swatch"
+                text = when {
+                    isSel -> "● ${ts.shortLabel}"
+                    isApplied -> "${ts.shortLabel} ✓"
+                    else -> ts.shortLabel
+                }
+                typeface = android.graphics.Typeface.create(face, if (isSel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(if (isSel) stagedPal.onAccent else activePalette.text)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = (36 * dp).roundToInt()
+                minimumHeight = (36 * dp).roundToInt()
+                val padH = (12 * dp).roundToInt()
+                setPadding(padH, 0, padH, 0)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (isSel) stagedPal.accent else activePalette.surface2)
+                    setStroke(
+                        ((if (isSel) 2f else 1.1f) * dp).roundToInt().coerceAtLeast(1),
+                        if (isSel) stagedPal.accent else RetroTheme.withAlpha(activePalette.muted, 95)
+                    )
+                    cornerRadius = 11f * dp
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { rightMargin = (6 * dp).roundToInt() }
+                RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                setOnClickListener {
+                    previewTimelineStyle = ts.id
+                    renderDesignStudio()
+                }
+            }
+            timelineStyleRow.addView(chip)
+        }
+
+        // Custom Character / Emoji & Trail picker (expands automatically when "Custom" is selected!)
+        val showCustom = previewTimelineStyle == "custom"
+        customCharPanel.visibility = if (showCustom) View.VISIBLE else View.GONE
+        if (showCustom) {
+            customCharPresetRow.removeAllViews()
+            for (emoji in RetroTheme.customCharPresets) {
+                val isSel = emoji == previewCustomChar
+                val chip = Button(this).apply {
+                    tag = "swatch"
+                    text = emoji
+                    textSize = 16f
+                    isAllCaps = false
+                    minWidth = (40 * dp).roundToInt()
+                    minimumWidth = (40 * dp).roundToInt()
+                    minHeight = (38 * dp).roundToInt()
+                    minimumHeight = (38 * dp).roundToInt()
+                    setPadding((6 * dp).roundToInt(), 0, (6 * dp).roundToInt(), 0)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(if (isSel) RetroTheme.withAlpha(stagedPal.accent, 65) else activePalette.surface2)
+                        setStroke(
+                            ((if (isSel) 2f else 1f) * dp).roundToInt().coerceAtLeast(1),
+                            if (isSel) stagedPal.accent else RetroTheme.withAlpha(activePalette.muted, 75)
+                        )
+                        cornerRadius = 10f * dp
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { rightMargin = (6 * dp).roundToInt() }
+                    RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                    setOnClickListener {
+                        previewCustomChar = emoji
+                        updatingCustomCharInput = true
+                        customCharInput.setText(emoji)
+                        customCharInput.setSelection(emoji.length)
+                        updatingCustomCharInput = false
+                        renderDesignStudio()
+                    }
+                }
+                customCharPresetRow.addView(chip)
+            }
+
+            customTrailRow.removeAllViews()
+            for ((trailId, trailLabel) in RetroTheme.customTrailOptions) {
+                val isSel = trailId == previewCustomTrail
+                val chip = Button(this).apply {
+                    tag = "swatch"
+                    text = if (isSel) "● $trailLabel" else trailLabel
+                    typeface = android.graphics.Typeface.create(face, if (isSel) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                    textSize = 10.5f
+                    isAllCaps = false
+                    setTextColor(if (isSel) stagedPal.onAccent else activePalette.text)
+                    minWidth = 0
+                    minimumWidth = 0
+                    minHeight = (34 * dp).roundToInt()
+                    minimumHeight = (34 * dp).roundToInt()
+                    val padH = (11 * dp).roundToInt()
+                    setPadding(padH, 0, padH, 0)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(if (isSel) stagedPal.accent else activePalette.surface2)
+                        setStroke(
+                            (1.2f * dp).roundToInt().coerceAtLeast(1),
+                            if (isSel) stagedPal.accent else RetroTheme.withAlpha(activePalette.muted, 90)
+                        )
+                        cornerRadius = 10f * dp
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { rightMargin = (6 * dp).roundToInt() }
+                    RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
+                    setOnClickListener {
+                        previewCustomTrail = trailId
+                        renderDesignStudio()
+                    }
+                }
+                customTrailRow.addView(chip)
+            }
+        }
+
+        // 5. All 14 theme palette swatches (2-column grid — dark + frosted light)
         themeSwatchGrid.removeAllViews()
         val pals = RetroTheme.palettes
         var i = 0
@@ -1537,19 +2200,21 @@ class MainActivity : Activity() {
                 val idx = i + col
                 if (idx < pals.size) {
                     val pal = pals[idx]
-                    val isSel = pal.id == selectedTheme
+                    val isSel = pal.id == previewThemeId
+                    val lightBadge = if (pal.isLight) " ☀" else ""
                     val tile = Button(this).apply {
                         tag = "swatch"
-                        text = if (isSel) "● ${pal.displayName}" else pal.displayName
-                        typeface = android.graphics.Typeface.MONOSPACE
-                        textSize = 11f
+                        text = (if (isSel) "● " else "") + pal.displayName + lightBadge
+                        typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+                        textSize = 10.5f
                         setTextColor(pal.accent)
                         isAllCaps = true
-                        minHeight = (42 * dp).roundToInt()
-                        minimumHeight = (42 * dp).roundToInt()
+                        minHeight = (40 * dp).roundToInt()
+                        minimumHeight = (40 * dp).roundToInt()
                         background = android.graphics.drawable.GradientDrawable().apply {
                             setColor(pal.panel)
-                            setStroke(((if (isSel) 3f else 1.5f) * dp).roundToInt(), if (isSel) pal.accent else pal.accentDim)
+                            val strokeC = if (isSel) pal.accent else if (pal.isLight) Color.argb(55, 15, 23, 42) else pal.accentDim
+                            setStroke(((if (isSel) 2.5f else 1.2f) * dp).roundToInt().coerceAtLeast(1), strokeC)
                             cornerRadius = r
                         }
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -1557,8 +2222,8 @@ class MainActivity : Activity() {
                         }
                         RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
                         setOnClickListener {
-                            store.themeId = pal.id
-                            applyThemeAndAnimations()
+                            previewThemeId = pal.id
+                            renderDesignStudio()
                         }
                     }
                     row.addView(tile)
@@ -1568,26 +2233,26 @@ class MainActivity : Activity() {
             i += 2
         }
 
-        // Horizontal mix-and-match accent color chips
+        // 5. Horizontal mix-and-match accent color override chips
         accentSwatchRow.removeAllViews()
         for (choice in RetroTheme.accentOverrides) {
-            val isSel = choice.id == selectedAccent
-            val chipColor = if (choice.color != 0) choice.color else activePalette.accent
+            val isSel = choice.id == previewAccentId
+            val chipColor = if (choice.color != 0) choice.color else stagedPal.accent
             val chip = Button(this).apply {
                 tag = "swatch"
-                text = if (isSel) "[ ${choice.label} ]" else choice.label
-                typeface = android.graphics.Typeface.MONOSPACE
-                textSize = 11f
-                setTextColor(if (isSel) Color.BLACK else chipColor)
+                text = if (isSel) "● ${choice.label}" else choice.label
+                typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+                textSize = 10.5f
+                setTextColor(if (isSel) contrastTextFor(chipColor) else chipColor)
                 minWidth = 0
                 minimumWidth = 0
-                minHeight = (36 * dp).roundToInt()
-                minimumHeight = (36 * dp).roundToInt()
-                val padH = (10 * dp).roundToInt()
+                minHeight = (34 * dp).roundToInt()
+                minimumHeight = (34 * dp).roundToInt()
+                val padH = (11 * dp).roundToInt()
                 setPadding(padH, 0, padH, 0)
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(if (isSel) chipColor else Color.BLACK)
-                    setStroke((2 * dp).roundToInt(), chipColor)
+                    setColor(if (isSel) chipColor else activePalette.surface2)
+                    setStroke((1.5f * dp).roundToInt().coerceAtLeast(1), chipColor)
                     cornerRadius = r
                 }
                 layoutParams = LinearLayout.LayoutParams(
@@ -1596,8 +2261,8 @@ class MainActivity : Activity() {
                 ).apply { rightMargin = (6 * dp).roundToInt() }
                 RetroTheme.attachPressAnimation(this, uiAppearance.animateButtons)
                 setOnClickListener {
-                    store.accentOverrideId = choice.id
-                    applyThemeAndAnimations()
+                    previewAccentId = choice.id
+                    renderDesignStudio()
                 }
             }
             accentSwatchRow.addView(chip)
@@ -1607,19 +2272,80 @@ class MainActivity : Activity() {
     private fun applyThemeAndAnimations() {
         uiAppearance = RetroTheme.resolve(store)
         val p = uiAppearance.palette
+        val d = uiAppearance.design
         val dp = resources.displayMetrics.density
+        val face = if (d.useMonoFont) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.SANS_SERIF
 
-        rootContainer.setBackgroundColor(p.bg)
+        rootContainer.background = RetroTheme.makeAmbientBackground(uiAppearance)
         window.statusBarColor = p.bg
         window.navigationBarColor = p.bg
-        appTitle.setTextColor(p.accent)
+
+        // Switch Android system bar icons to dark when using Frosted Light palettes (Porcelain / Alabaster).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (p.isLight) mask else 0, mask)
+        } else {
+            @Suppress("DEPRECATION")
+            var flags = window.decorView.systemUiVisibility
+            flags = if (p.isLight) {
+                flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            } else {
+                flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                @Suppress("DEPRECATION")
+                flags = if (p.isLight) {
+                    flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                } else {
+                    flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                }
+            }
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = flags
+        }
+
+        // Dynamic Layout Switching: Floating Bottom Liquid Glass Capsule Dock vs Sleek Top Glass Pill Bar!
+        val col = mainColumn
+        val bar = tabBarContainer
+        val dock = bottomDockHost
+        if (col != null && bar != null && dock != null) {
+            if (d.bottomDock) {
+                if (bar.parent !== dock) {
+                    (bar.parent as? android.view.ViewGroup)?.removeView(bar)
+                    val lp = android.widget.FrameLayout.LayoutParams(
+                        android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+                    )
+                    dock.addView(bar, lp)
+                }
+                dock.visibility = View.VISIBLE
+            } else {
+                if (bar.parent !== col) {
+                    (bar.parent as? android.view.ViewGroup)?.removeView(bar)
+                    val lp = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (10 * dp).roundToInt() }
+                    col.addView(bar, 2.coerceAtMost(col.childCount), lp)
+                }
+                dock.visibility = View.GONE
+            }
+        }
+
+        appTitle.typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+        appTitle.setTextColor(p.text)
         cursor.setTextColor(p.accent)
+        cursor.visibility = if (d.useMonoFont) View.VISIBLE else View.GONE
+        appSubtitle.typeface = face
         appSubtitle.setTextColor(p.muted)
-        appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "PHONE LINK // V2.1"
-        headerDivider.setBackgroundColor(p.accentDim)
+        appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name} · V2.2"
+        headerDivider.setBackgroundColor(RetroTheme.withAlpha(p.accent, if (p.isLight) 65 else 85))
 
         RetroTheme.applyToTree(rootContainer, uiAppearance, dp)
-        renderThemeSwatches()
+        settingsSummary.setBackgroundColor(p.surface2)
+        settingsSummary.setTextColor(p.accent)
+        renderDesignStudio()
 
         // Re-tint spinner text cleanly to the new accent color.
         (cornerSpinner.selectedView as? TextView)?.setTextColor(p.accent)
@@ -1629,8 +2355,11 @@ class MainActivity : Activity() {
         (deckCategorySpinner.selectedView as? TextView)?.setTextColor(p.accent)
 
         selectTab(tab, animate = false)
+        renderMiniPlayer()
         lastDeckKey = "" // redraw deck tiles with new theme, corners & press animation
+        lastDiscordMembersKey = ""
         if (tab == TAB_DECK) renderDeck()
+        if (tab == TAB_DISCORD) renderDiscord()
     }
 
     private fun applyTabVisibility() {

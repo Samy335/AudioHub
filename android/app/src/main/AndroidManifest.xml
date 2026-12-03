@@ -28,6 +28,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".MediaWatchActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.AudioHub" />
+
         <service
             android:name=".StreamService"
             android:exported="false"

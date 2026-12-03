@@ -67,9 +67,9 @@ class PcStore(context: Context) {
             prefs.edit().putBoolean("lowPowerMode", value).apply()
         }
 
-    /** Retro CRT scanline overlay (turn OFF to save GPU/battery). */
+    /** Retro CRT scanline overlay (off by default in modern UI; toggleable in Settings). */
     var scanlines: Boolean
-        get() = prefs.getBoolean("scanlines", true)
+        get() = prefs.getBoolean("scanlines", false)
         set(value) {
             prefs.edit().putBoolean("scanlines", value).apply()
         }
@@ -102,10 +102,35 @@ class PcStore(context: Context) {
         get() = prefs.getBoolean("showTabPower", true)
         set(value) { prefs.edit().putBoolean("showTabPower", value).apply() }
 
-    /** Selected UI color theme id: "matrix", "amber", "cyan", "crimson", "vapor", "purple", "solar", "mint", "cobalt", "mono". */
+    /** Selected modern design architecture id (8 designs). */
+    var designId: String
+        get() = prefs.getString("designId", "liquid-studio") ?: "liquid-studio"
+        set(value) { prefs.edit().putString("designId", value).apply() }
+
+    /** Selected UI color palette id (14 modern dark & light palettes). */
     var themeId: String
-        get() = prefs.getString("themeId", "matrix") ?: "matrix"
+        get() = prefs.getString("themeId", "glacier") ?: "glacier"
         set(value) { prefs.edit().putString("themeId", value).apply() }
+
+    /** Liquid Glass intensity: "accent" (Here & There), "full" (Full Glass), or "matte" (Solid Matte). */
+    var glassMode: String
+        get() = prefs.getString("glassMode", "accent") ?: "accent"
+        set(value) { prefs.edit().putString("glassMode", value).apply() }
+
+    /** Media timeline progress bar style ("pacman", "ghost", "cat", "rocket", "shark", "custom", "simple", "glass", "waveform", "squiggle"). */
+    var timelineStyle: String
+        get() = prefs.getString("timelineStyle", "pacman") ?: "pacman"
+        set(value) { prefs.edit().putString("timelineStyle", value).apply() }
+
+    /** Custom emoji or symbol used when timelineStyle == "custom". */
+    var timelineCustomChar: String
+        get() = prefs.getString("timelineCustomChar", "⚡") ?: "⚡"
+        set(value) { prefs.edit().putString("timelineCustomChar", value.ifBlank { "⚡" }).apply() }
+
+    /** Trail style behind the custom character ("dots", "rainbow", "glass", "simple"). */
+    var timelineCustomTrail: String
+        get() = prefs.getString("timelineCustomTrail", "dots") ?: "dots"
+        set(value) { prefs.edit().putString("timelineCustomTrail", value).apply() }
 
     /** Optional mix-and-match accent color override ("auto", "green", "cyan", "amber", "pink", etc.). */
     var accentOverrideId: String
@@ -117,14 +142,14 @@ class PcStore(context: Context) {
         get() = prefs.getBoolean("oledBlack", false)
         set(value) { prefs.edit().putBoolean("oledBlack", value).apply() }
 
-    /** Corner geometry: "sharp" (0dp), "rounded" (8dp), or "pill" (14dp). */
+    /** Corner geometry: "auto" (design default), "sharp" (2dp), "rounded" (10dp), or "pill" (16dp). */
     var cornerStyle: String
-        get() = prefs.getString("cornerStyle", "rounded") ?: "rounded"
+        get() = prefs.getString("cornerStyle", "auto") ?: "auto"
         set(value) { prefs.edit().putString("cornerStyle", value).apply() }
 
-    /** Button fill style: "outline", "tinted", or "neon". */
+    /** Button fill style: "tinted", "outline", or "neon". */
     var buttonStyle: String
-        get() = prefs.getString("buttonStyle", "outline") ?: "outline"
+        get() = prefs.getString("buttonStyle", "tinted") ?: "tinted"
         set(value) { prefs.edit().putString("buttonStyle", value).apply() }
 
     /** Compact spacing mode for fitting more controls on screen. */

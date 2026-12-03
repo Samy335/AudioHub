@@ -29,6 +29,12 @@ public partial class MainWindow : Window
     private bool _exiting;
     private bool _cleanedUp;
 
+    // Staged Design Studio preview selections (applied only when user clicks Apply Design)
+    private string _previewDesignId = "liquid-studio";
+    private string _previewThemeId = "glacier";
+    private string _previewGlassMode = "accent";
+    private bool _previewOledBlack;
+
     public MainWindow()
     {
         _auth = new DeviceAuth(_settings);
@@ -60,9 +66,14 @@ public partial class MainWindow : Window
         StartWithWindowsCheck.IsChecked = StartupRegistration.IsEnabled();
         AllowRemotePowerCheck.IsChecked = _settings.AllowRemotePower;
         _wifi.AllowRemotePower = _settings.AllowRemotePower;
+        _previewDesignId = _settings.DesignId;
+        _previewThemeId = _settings.ThemeId;
+        _previewGlassMode = _settings.GlassMode;
+        _previewOledBlack = _settings.OledBlack;
         OledBlackCheck.IsChecked = _settings.OledBlack;
         ScanlinesCheck.IsChecked = _settings.ShowScanlines;
-        BuildThemeSwatches();
+        SourceInitialized += (_, _) => ApplyTheme();
+        BuildDesignStudio();
         ApplyTheme();
         DiscordClientIdBox.Text = _settings.DiscordClientId;
         DiscordClientSecretBox.Text = _settings.DiscordClientSecret;
@@ -82,13 +93,14 @@ public partial class MainWindow : Window
         _wifi.MicLevelChanged += level => Dispatcher.BeginInvoke(() => MicLevelBar.SetLevel(level));
         _wifi.ListeningChanged += on => Dispatcher.BeginInvoke(() =>
         {
-            WifiBtn.Content = on ? "[ STOP RECEIVING ]" : "[ START RECEIVING ]";
+            WifiBtn.Content = on ? "Stop Receiving" : "Start Receiving";
             SetLight(LightListen, on, GreenBrush);
-            DetailListen.Text = on ? "LISTENING" : "STOPPED";
+            DetailListen.Text = on ? "Listening" : "Stopped";
+            SidebarStatusLabel.Text = on ? "Wi-Fi Live · Low CPU" : "Receiver Stopped";
             if (!on)
             {
-                WifiStatus.Text = "STOPPED";
-                MicStatus.Text = "START RECEIVING TO USE THE MICROPHONE";
+                WifiStatus.Text = "Stopped";
+                MicStatus.Text = "Start receiving to use the phone microphone";
                 LevelBar.Reset();
                 MicLevelBar.Reset();
             }
@@ -246,9 +258,28 @@ public partial class MainWindow : Window
     // ---- Tabs and settings ----
     private void Tab_Click(object sender, RoutedEventArgs e)
     {
-        PageBluetooth.Visibility = TabBluetooth.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        PageWifi.Visibility = TabWifi.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        PageSettings.Visibility = TabSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        int idx = TabWifi.IsChecked == true ? 1 : TabSettings.IsChecked == true ? 2 : 0;
+        SyncNavigation(idx);
+    }
+
+    private void SideTab_Click(object sender, RoutedEventArgs e)
+    {
+        int idx = SideTabWifi.IsChecked == true ? 1 : SideTabSettings.IsChecked == true ? 2 : 0;
+        SyncNavigation(idx);
+    }
+
+    private void SyncNavigation(int idx)
+    {
+        TabBluetooth.IsChecked = idx == 0;
+        TabWifi.IsChecked = idx == 1;
+        TabSettings.IsChecked = idx == 2;
+        SideTabBluetooth.IsChecked = idx == 0;
+        SideTabWifi.IsChecked = idx == 1;
+        SideTabSettings.IsChecked = idx == 2;
+
+        PageBluetooth.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PageWifi.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static readonly Brush GreenBrush = (Brush)Application.Current.FindResource("GreenBrush");
@@ -265,53 +296,203 @@ public partial class MainWindow : Window
             : null;
     }
 
-    private void BuildThemeSwatches()
+    private void BuildDesignStudio()
     {
-        ThemeSwatchesPanel.Children.Clear();
-        foreach (var t in ThemeService.Themes)
+        var stagedDesign = ThemeService.GetDesign(_previewDesignId);
+        var stagedTheme = ThemeService.GetTheme(_previewThemeId);
+
+        // 1. 8 Modern Design Cards
+        DesignPresetsPanel.Children.Clear();
+        foreach (var d in ThemeService.Designs)
         {
-            bool selected = t.Id == _settings.ThemeId;
-            var accent = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t.Accent));
-            var panel = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t.Panel));
-            var dim = new SolidColorBrush((Color)ColorConverter.ConvertFromString(t.AccentDim));
+            bool selected = d.Id == _previewDesignId;
+            bool isApplied = d.Id == _settings.DesignId;
+            var defTheme = ThemeService.GetTheme(d.DefaultPaletteId);
+            var acc = new SolidColorBrush(ThemeService.ParseColor(defTheme.Accent));
+            var bg = new SolidColorBrush(ThemeService.ParseColor(defTheme.Panel));
+            var txt = new SolidColorBrush(ThemeService.ParseColor(defTheme.Text));
+
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock
+            {
+                Text = isApplied ? $"{d.Name} ✓" : d.Name,
+                Foreground = selected ? acc : txt,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = d.NavMode == "top-pill" ? "Top Glass Bar · Bento"
+                     : d.NavMode == "console" ? "Studio Console"
+                     : d.NavMode == "split" ? "Dual-Pane Split"
+                     : "Floating Sidebar Rail",
+                Foreground = new SolidColorBrush(ThemeService.ParseColor(defTheme.Muted)),
+                FontSize = 10,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
 
             var btn = new Button
             {
-                Content = selected ? $"● {t.Name}" : t.Name,
-                Tag = t.Id,
-                Foreground = accent,
-                Background = panel,
-                BorderBrush = selected ? accent : dim,
-                BorderThickness = new Thickness(selected ? 2.5 : 1.5),
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                Padding = new Thickness(10, 6, 10, 6),
-                Margin = new Thickness(0, 0, 6, 6),
-                Cursor = System.Windows.Input.Cursors.Hand
+                Content = stack,
+                Background = bg,
+                BorderBrush = selected ? acc : new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)),
+                BorderThickness = new Thickness(selected ? 2 : 1),
+                Padding = new Thickness(11, 7, 11, 7),
+                Margin = new Thickness(0, 0, 8, 8),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Template = CreateRoundedChipTemplate(10)
             };
             btn.Click += (_, _) =>
             {
-                _settings.ThemeId = t.Id;
-                _settings.Save();
-                ApplyTheme();
-                BuildThemeSwatches();
+                _previewDesignId = d.Id;
+                _previewThemeId = d.DefaultPaletteId;
+                _previewGlassMode = d.DefaultGlass;
+                BuildDesignStudio();
             };
-            ThemeSwatchesPanel.Children.Add(btn);
+            DesignPresetsPanel.Children.Add(btn);
         }
+
+        // 2. Curated signature colors for the staged design
+        SignatureColorsLabel.Text = $"2. Curated Colors for {stagedDesign.Name}";
+        DesignColorsPanel.Children.Clear();
+        foreach (var pid in stagedDesign.SignaturePalettes)
+        {
+            DesignColorsPanel.Children.Add(MakePaletteSwatchButton(ThemeService.GetTheme(pid), prominent: true));
+        }
+
+        // 3. Full 14-palette modern library (Dark + Light)
+        ThemeSwatchesPanel.Children.Clear();
+        foreach (var t in ThemeService.Themes)
+        {
+            ThemeSwatchesPanel.Children.Add(MakePaletteSwatchButton(t, prominent: false));
+        }
+
+        // 4. Liquid Glass radio buttons & live preview update
+        GlassAccentRadio.IsChecked = _previewGlassMode == "accent";
+        GlassFullRadio.IsChecked = _previewGlassMode == "full";
+        GlassMatteRadio.IsChecked = _previewGlassMode == "matte";
+        OledBlackCheck.IsChecked = _previewOledBlack;
+
+        string glassLabel = _previewGlassMode == "full" ? "Full Liquid Glass"
+            : _previewGlassMode == "matte" ? "Solid Matte" : "Liquid Glass (Here & There)";
+        bool hasPending = _previewDesignId != _settings.DesignId
+            || _previewThemeId != _settings.ThemeId
+            || _previewGlassMode != _settings.GlassMode
+            || _previewOledBlack != _settings.OledBlack;
+
+        PreviewStatusText.Text = hasPending
+            ? $"Previewing: {stagedDesign.Name} · {stagedTheme.Name} · {glassLabel} (click Apply Design)"
+            : $"Active: {stagedDesign.Name} · {stagedTheme.Name} · {glassLabel}";
+        ApplyDesignBtn.IsEnabled = hasPending;
+        ResetPreviewBtn.IsEnabled = hasPending;
+
+        DesignPreview.UpdatePreview(_previewDesignId, _previewThemeId, _previewGlassMode, _previewOledBlack);
+    }
+
+    private Button MakePaletteSwatchButton(WindowsTheme t, bool prominent)
+    {
+        bool selected = t.Id == _previewThemeId;
+        var accent = new SolidColorBrush(ThemeService.ParseColor(t.Accent));
+        var sec = new SolidColorBrush(ThemeService.ParseColor(t.Secondary));
+        var panel = new SolidColorBrush(ThemeService.ParseColor(t.Panel));
+        var txt = new SolidColorBrush(ThemeService.ParseColor(t.Text));
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = accent, Margin = new Thickness(0, 0, 4, 0) });
+        row.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = sec, Margin = new Thickness(0, 0, 7, 0) });
+        row.Children.Add(new TextBlock
+        {
+            Text = t.Name,
+            Foreground = selected ? accent : txt,
+            FontSize = prominent ? 11.5 : 10.5,
+            FontWeight = selected ? FontWeights.Bold : FontWeights.SemiBold
+        });
+
+        var btn = new Button
+        {
+            Content = row,
+            Background = panel,
+            BorderBrush = selected ? accent : new SolidColorBrush(t.IsLight ? Color.FromArgb(45, 15, 23, 42) : Color.FromArgb(55, 255, 255, 255)),
+            BorderThickness = new Thickness(selected ? 2 : 1),
+            Padding = new Thickness(prominent ? 11 : 9, prominent ? 7 : 5, prominent ? 11 : 9, prominent ? 7 : 5),
+            Margin = new Thickness(0, 0, 6, 6),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Template = CreateRoundedChipTemplate(9)
+        };
+        btn.Click += (_, _) =>
+        {
+            _previewThemeId = t.Id;
+            BuildDesignStudio();
+        };
+        return btn;
+    }
+
+    private static ControlTemplate CreateRoundedChipTemplate(double radius)
+    {
+        var tmpl = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
+        border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        border.SetBinding(Border.PaddingProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+        var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+        cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(cp);
+        tmpl.VisualTree = border;
+        return tmpl;
+    }
+
+    private void GlassMode_Click(object sender, RoutedEventArgs e)
+    {
+        _previewGlassMode = GlassFullRadio.IsChecked == true ? "full"
+            : GlassMatteRadio.IsChecked == true ? "matte"
+            : "accent";
+        BuildDesignStudio();
     }
 
     private void Appearance_Click(object sender, RoutedEventArgs e)
     {
-        _settings.OledBlack = OledBlackCheck.IsChecked == true;
+        _previewOledBlack = OledBlackCheck.IsChecked == true;
         _settings.ShowScanlines = ScanlinesCheck.IsChecked == true;
         _settings.Save();
+        ScanlinesOverlay.Visibility = _settings.ShowScanlines ? Visibility.Visible : Visibility.Collapsed;
+        BuildDesignStudio();
+    }
+
+    private void ApplyDesign_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.DesignId = _previewDesignId;
+        _settings.ThemeId = _previewThemeId;
+        _settings.GlassMode = _previewGlassMode;
+        _settings.OledBlack = _previewOledBlack;
+        _settings.Save();
         ApplyTheme();
+        BuildDesignStudio();
+    }
+
+    private void ResetDesignPreview_Click(object sender, RoutedEventArgs e)
+    {
+        _previewDesignId = _settings.DesignId;
+        _previewThemeId = _settings.ThemeId;
+        _previewGlassMode = _settings.GlassMode;
+        _previewOledBlack = _settings.OledBlack;
+        BuildDesignStudio();
     }
 
     private void ApplyTheme()
     {
-        ThemeService.Apply(_settings.ThemeId, _settings.OledBlack);
+        var d = ThemeService.GetDesign(_settings.DesignId);
+        ThemeService.Apply(_settings.DesignId, _settings.ThemeId, _settings.GlassMode, _settings.OledBlack, this);
+
+        // Dynamically switch between Left Floating Glass Sidebar Rail vs Full-Width Top Glass Pill Bar!
+        bool useTopBar = d.NavMode is "top-pill" or "console";
+        SidebarPanel.Visibility = useTopBar ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = useTopBar ? new GridLength(0) : new GridLength(d.NavMode == "split" ? 216 : 196);
+        TopBarPanel.Visibility = useTopBar ? Visibility.Visible : Visibility.Collapsed;
+        SidebarDesignLabel.Text = d.Name;
+
         ScanlinesOverlay.Visibility = _settings.ShowScanlines ? Visibility.Visible : Visibility.Collapsed;
         LevelBar.InvalidateVisual();
         MicLevelBar.InvalidateVisual();
@@ -372,7 +553,7 @@ public partial class MainWindow : Window
             ? "FIREWALL RULES: INSTALLED (TCP 5530/5532, UDP 5531 ALLOWED)"
             : "FIREWALL RULES: NOT CONFIGURED YET";
         FirewallStatusText.Foreground = installed ? GreenBrush : (Brush)Application.Current.FindResource("AmberBrush");
-        FirewallAddBtn.Content = installed ? "[ RE-APPLY FIREWALL EXCEPTION ]" : "[ ADD FIREWALL EXCEPTION ]";
+        FirewallAddBtn.Content = installed ? "Re-Apply Firewall Exception" : "Add Firewall Exception";
         FirewallRemoveBtn.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -463,10 +644,10 @@ public partial class MainWindow : Window
         bool connecting = device?.Status == "Connecting…";
         bool disconnecting = device?.Status == "Disconnecting…";
         bool busy = connecting || disconnecting;
-        BtToggle.Content = connecting ? "[ CONNECTING… ]"
-            : disconnecting ? "[ DISCONNECTING… ]"
-            : connected ? "[ DISCONNECT ]"
-            : "[ CONNECT ]";
+        BtToggle.Content = connecting ? "Connecting…"
+            : disconnecting ? "Disconnecting…"
+            : connected ? "Disconnect"
+            : "Connect";
         BtToggle.IsEnabled = device != null && !busy;
         SetLight(LightBt, connected, GreenBrush);
         BtStatusLine.Text = device == null ? "SELECT A DEVICE"

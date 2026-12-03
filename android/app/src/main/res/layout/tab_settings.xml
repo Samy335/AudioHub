@@ -14,7 +14,7 @@
         android:orientation="vertical"
         android:paddingBottom="16dp">
 
-        <!-- [1] Themes & Color Customizations (put first so it's immediately accessible!) -->
+        <!-- [1] LIVE DESIGN STUDIO WITH PREVIEW BEFORE APPLY -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -23,24 +23,324 @@
             android:orientation="vertical"
             android:paddingLeft="14dp"
             android:paddingTop="14dp"
-            android:paddingRight="18dp"
-            android:paddingBottom="18dp">
+            android:paddingRight="16dp"
+            android:paddingBottom="16dp"
+            android:tag="panel">
 
             <TextView
                 style="@style/RetroHeading"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="[1] COLOR THEMES &amp; STYLE" />
+                android:text="Design Studio (Live Preview)" />
+
+            <TextView
+                android:id="@+id/previewStatusText"
+                style="@style/RetroLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:tag="labelAccent"
+                android:text="Active: Liquid Glass Studio · Frosted Glacier"
+                android:textSize="11sp" />
+
+            <!-- Interactive Live Miniature Preview of staged design + color + Liquid Glass -->
+            <com.audiohub.phone.DesignPreviewView
+                android:id="@+id/designPreview"
+                android:layout_width="match_parent"
+                android:layout_height="214dp"
+                android:layout_marginTop="10dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/applyDesignBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="8dp"
+                    android:layout_weight="1.5"
+                    android:minHeight="42dp"
+                    android:tag="primaryCta"
+                    android:text="Apply Design"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/resetPreviewBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minHeight="42dp"
+                    android:text="Reset"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <TextView
                 style="@style/RetroLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="14dp"
                 android:layout_marginBottom="6dp"
-                android:text="TAP A THEME (10 PALETTES)" />
+                android:tag="labelAccent"
+                android:text="1. CHOOSE DESIGN LAYOUT (8 MODERN DESIGNS)" />
 
-            <!-- 2-column glowing visual theme swatch grid populated from code -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/designPresetRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/designColorsHeading"
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="6dp"
+                android:tag="labelAccent"
+                android:text="2. CURATED COLORS FOR THIS DESIGN" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/designColorRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="6dp"
+                android:tag="labelAccent"
+                android:text="3. LIQUID GLASS MATERIAL" />
+
+            <LinearLayout
+                android:id="@+id/glassModeRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/glassAccentBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:minHeight="38dp"
+                    android:tag="swatch"
+                    android:text="Here &amp; There"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/glassFullBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:minHeight="38dp"
+                    android:tag="swatch"
+                    android:text="Full Glass"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/glassMatteBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:minHeight="38dp"
+                    android:tag="swatch"
+                    android:text="Solid Matte"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="6dp"
+                android:tag="labelAccent"
+                android:text="4. MEDIA TIMELINE STYLE (10 DESIGNS)" />
+
+            <!-- Live animated & scrubbable timeline preview (shows staged style + staged colors!) -->
+            <LinearLayout
+                android:id="@+id/timelinePreviewBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/retro_input"
+                android:orientation="vertical"
+                android:paddingLeft="8dp"
+                android:paddingTop="6dp"
+                android:paddingRight="8dp"
+                android:paddingBottom="6dp"
+                android:tag="inputWrap">
+
+                <com.audiohub.phone.PacmanProgressView
+                    android:id="@+id/timelineLivePreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:tag="previewTimeline" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingLeft="6dp"
+                    android:paddingRight="6dp">
+
+                    <TextView
+                        android:id="@+id/timelinePreviewPos"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:tag="mutedText"
+                        android:text="1:42"
+                        android:textColor="@color/muted"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/timelinePreviewHint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:tag="mutedText"
+                        android:text="Drag to test · 3:58"
+                        android:textColor="@color/muted"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/timelineStyleRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- Custom Any-Character / Emoji & Trail Studio (visible when "Custom" timeline is picked) -->
+            <LinearLayout
+                android:id="@+id/customCharPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/retro_input"
+                android:orientation="vertical"
+                android:padding="10dp"
+                android:tag="inputWrap"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/RetroLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:tag="labelAccent"
+                    android:text="PICK OR TYPE ANY CHARACTER / EMOJI" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/customCharPresetRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginRight="8dp"
+                        android:tag="mutedText"
+                        android:text="Custom:"
+                        android:textColor="@color/muted"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/customCharInput"
+                        style="@style/RetroInput"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Any emoji or symbol (e.g. 🚀 🐱 ⚡)"
+                        android:imeOptions="actionDone"
+                        android:inputType="text"
+                        android:maxLength="4"
+                        android:padding="8dp"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/RetroLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="6dp"
+                    android:tag="mutedText"
+                    android:text="CHARACTER TRAIL STYLE" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/customTrailRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <TextView
+                style="@style/RetroLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="6dp"
+                android:tag="mutedText"
+                android:text="ALL 14 COLOR PALETTES (DARK &amp; FROSTED LIGHT)" />
+
+            <!-- 2-column visual theme swatch grid populated from code -->
             <LinearLayout
                 android:id="@+id/themeSwatchGrid"
                 android:layout_width="match_parent"
