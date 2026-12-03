@@ -2,6 +2,27 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.2.0] - 2026-12-03
+
+### Added
+- **Design Studio with Live Preview Before Apply (Windows & Android)**:
+  - **8 Selectable Modern Designs** with real layout switching: *Liquid Glass Studio*, *Bento Command Deck*, *Pro Mixer Console*, *Zen Spatial Split*, *Studio Hardware*, *Obsidian Glass*, *Midnight Acoustic*, and *Neo-Cyber Modern*.
+  - **Windows** dynamically switches between a floating Liquid Glass left sidebar rail and a full-width top segmented glass pill bar, with automatic dark/light DWM titlebar styling and vector preview (`DesignPreviewControl.cs`).
+  - **Android** dynamically switches between a floating Liquid Glass bottom capsule dock (with a sticky Now-Playing mini-player pill) and a sleek top glass bar, with automatic light/dark system status bar icons and live miniature preview (`DesignPreviewView.kt`).
+  - **14 Modern Dark & Frosted Light Palettes** (4 curated signature colors highlighted per design + *Porcelain Light* & *Alabaster Light*) and **3 Liquid Glass Material Modes** (*Here & There*, *Full Glass*, *Solid Matte*).
+- **10 Interactive Media Timeline & Seek Bar Designs**:
+  - *Pac-Man Arcade*, *Arcade Ghost*, *Rainbow Cat*, *Starlight Rocket*, *Liquid Wave Shark*, *Custom Any Character / Emoji* (with preset chips, free-text emoji/symbol input, and 4 trail styles), *Simple Clean Pill*, *Liquid Glass Capsule*, *Studio Audio Waveform*, and *Living Squiggle Wave* (`PacmanProgressView.kt`).
+  - Live scrubbable animated preview directly inside **Settings → Design Studio** before applying, synced across both Media cards and the fullscreen Watch HUD.
+- **Watch Live on Phone/Tablet (`BAV1` Window Video + Synced Audio)**:
+  - Capture any PC media window (via DWM `PrintWindow` + screen-region fallback in `WindowVideoStreamer.cs`) or full monitor and stream low-latency JPEG video alongside synced PC audio (`BAP1`) into Android `MediaWatchActivity` with SD/HD/FHD quality switch, WIN/SCR switch, auto-hiding HUD, double-tap ±10s seek, and instant landscape rotation.
+- **Video Quick Controls, Multi-Touch Trackpad Remote & Direct Touch-on-Video (`win_input`)**:
+  - Per-card quick controls (`-10s`, `F FULL` fullscreen toggle, `C CC` captions toggle, `+10s`), plus a live multi-touch **Touchpad & Keyboard Remote** (`TouchpadView.kt` + `dialog_window_remote.xml`) for cursor movement, left/right/double click, 2-finger scroll, video hotkeys, and Unicode typing.
+  - Direct **Touch-on-Video Control (`TOUCH:ON`)** in `MediaWatchActivity` mapping exact `fitCenter` touch coordinates to multi-monitor Windows screen coordinates (`WindowInputService.cs`) for tap left-click, long-press right-click, 1-finger drag, and 2-finger scroll.
+
+### Fixed
+- **Watch → Back Disconnect Race**: Added `activeClient` ownership guard in `MixerClient.kt` and symmetric `onResume()`/`onPause()` lifecycle in `MediaWatchActivity.kt` so closing Watch mode always auto-reconnects cleanly to the host.
+- **Liquid Glass `LayerDrawable` Padding & Multi-Card Media Layout**: Preserved view padding when applying Liquid Glass backgrounds in `RetroTheme.kt` and added 1.5s async timeouts in `MediaControlService.cs` so slow media players never stall SMTC updates for other apps.
+
 ## [2.1.0] - 2026-11-28
 
 ### Added

@@ -1,12 +1,12 @@
-# Audio Hub Wire Protocol Specification (v2.1)
+# Audio Hub Wire Protocol Specification (v2.2)
 
 Audio Hub uses three local network ports between the Windows receiver (`windows/`) and the Android companion (`android/`). All binary integers are **little-endian**.
 
 | Port | Transport | Purpose | Windows Implementation | Android Implementation |
 | :--- | :--- | :--- | :--- | :--- |
 | **5531** | UDP | LAN PC auto-discovery | `Services/DiscoveryResponder.cs` | `PcFinder.kt` |
-| **5530** | TCP | Bi-directional PCM audio & mic streams | `Services/WifiAudioReceiver.cs` | `PcmStreamer.kt`, `PcAudioPlayer.kt` |
-| **5532** | TCP | Pairing & live NDJSON control channel | `Services/ControlServer.cs` | `MixerClient.kt`, `PcAuth.kt` |
+| **5530** | TCP | Bi-directional PCM audio, mic & live window video streams | `Services/WifiAudioReceiver.cs`, `WindowVideoStreamer.cs` | `PcmStreamer.kt`, `PcAudioPlayer.kt`, `WindowVideoClient.kt` |
+| **5532** | TCP | Pairing, live NDJSON control, seek & remote touch/key input | `Services/ControlServer.cs`, `WindowInputService.cs` | `MixerClient.kt`, `PcAuth.kt`, `MediaWatchActivity.kt` |
 
 ---
 
@@ -65,7 +65,11 @@ The phone sends a 12-byte stream header followed by continuous interleaved 16-bi
 1. Phone sends the 4-byte magic `BAP1`.
 2. PC captures system output via `WasapiLoopbackCapture`, replies with a 12-byte header (`BAP1` + `sampleRate` + `channels` + `bitsPerSample`), and streams raw 16-bit PCM until disconnected.
 
-*(Legacy encrypted stream magics `BAE1`, `BAM2`, `BAP2`, and CTR variants remain accepted by `WifiAudioReceiver.cs` for backwards compatibility; v2.1 defaults to raw PCM after HMAC-SHA256 auth to minimize phone battery usage and latency on trusted local Wi-Fi.)*
+### Live PC Window / Screen Video Stream (`BAV1`)
+1. Phone sends the 4-byte magic `BAV1`, followed by `[uint16_LE jsonLen][UTF-8 JSON request]` specifying target window (`id`, `app`, `appId`, `mixerId`, `title`), `mode` (`"window"` or `"screen"`), `maxWidth` (`640`/`960`/`1280`), `quality`, and `fps`.
+2. PC captures the matched window via DWM `PrintWindow` (`PW_RENDERFULLCONTENT`) with automatic screen-region fallback, and streams frames prefixed by a 9-byte header: `[uint32_LE jpegLen][uint16_LE width][uint16_LE height][uint8 flags]` followed by `jpegLen` JPEG bytes (`jpegLen = 0` indicates a `[uint16_LE msgLen][UTF-8 status]` packet).
+
+*(Legacy encrypted stream magics `BAE1`, `BAM2`, `BAP2`, and CTR variants remain accepted by `WifiAudioReceiver.cs` for backwards compatibility; v2.2 defaults to raw PCM after HMAC-SHA256 auth to minimize phone battery usage and latency on trusted local Wi-Fi.)*
 
 ---
 
@@ -80,7 +84,8 @@ After an accepted `0x01` auth handshake, both sides exchange one UTF-8 JSON obje
 | `config` | `{"cmd":"config","apps":true,"media":false,"deck":false,"discord":false,"meters":true,"sendArt":true,"intervalMs":250}` | Tab-aware on-demand polling config (skips unused COM/SMTC queries on PC) |
 | `volume` | `{"cmd":"volume","id":"chrome","value":0.65}` | Set app or `"master"` volume (`0.0`–`1.0`) |
 | `mute` | `{"cmd":"mute","id":"master","value":true}` | Toggle app or `"master"` mute |
-| `media` | `{"cmd":"media","action":"play_pause","id":"Spotify.exe"}` | Control a specific SMTC session (`play_pause`, `next`, `prev`) |
+| `media` | `{"cmd":"media","action":"play_pause","id":"Spotify.exe"}` | Control a specific SMTC session (`play_pause`, `next`, `prev`, or `seek` with `"posMs"`) |
+| `win_input` | `{"cmd":"win_input","action":"key","app":"YouTube","key":"FULLSCREEN"}` | Target a PC window for hotkeys (`FULLSCREEN`/`F`, `CAPTIONS`/`C`, `ESC`, `SPACE`, `FOCUS`), Unicode `text`, direct normalized video `touch_click`/`touch_down`/`touch_move`/`touch_up`/`mouse_scroll` (`nx`, `ny`, `mode`), or relative touchpad `mouse_move`/`mouse_click`/`mouse_scroll` |
 | `deck_run` | `{"cmd":"deck_run","id":"a1b2c3d4"}` | Trigger a Stream Deck button (hotkey, app launch, or URL) |
 | `deck_add` | `{"cmd":"deck_add","label":"OBS","type":"app","value":"...","color":"cyan","category":"Streaming"}` | Add a custom Stream Deck tile |
 | `deck_delete` | `{"cmd":"deck_delete","id":"a1b2c3d4"}` | Remove a Stream Deck tile |

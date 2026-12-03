@@ -11,7 +11,7 @@
 [![License](https://img.shields.io/badge/License-MIT-C084FC?style=for-the-badge&labelColor=070B10)](LICENSE)
 
 <p>
-  <strong>Turn your Windows PC and Android phone into a unified wireless audio station, per-app volume mixer, multi-app media remote, Stream Deck, and Discord voice controller.</strong>
+  <strong>Turn your Windows PC and Android phone into a unified wireless audio station, per-app volume mixer, multi-app media &amp; video remote, live window viewer with touch control, Stream Deck, and Discord voice controller.</strong>
 </p>
 
 <p>
@@ -39,11 +39,12 @@
 | **Bluetooth A2DP Sink** | Native WinRT | Connect paired phones via Windows' built-in `AudioPlaybackConnection` with non-blocking async disconnect & clean reconnect. |
 
 ### 🎛️ Full PC Control Suite from Your Phone
-- **Per-App Volume Mixer (`MIXER`)** — Master volume + individual sliders, mute buttons, and live LED level meters for every active Windows audio app (like EarTrumpet on your phone).
-- **Multi-App Media Player (`MEDIA`)** — Independently control every running Windows media session (Spotify, Chrome, YouTube, VLC, etc.) with album artwork, playback controls, and **app-only** volume sliders.
-- **Stream Deck (`DECK`)** — Trigger global Windows hotkeys (`SendInput`), open URLs, or launch installed PC apps scanned directly from your Start Menu—complete with **real 48×48 Windows app icons**, category filters, and a responsive 2/3/4-column grid.
-- **Discord Control (`DISCORD`)** — Instant **Mute**, **Deafen**, and **Go Live** controls, plus optional local Discord RPC IPC integration for a live voice-channel member roster and join/leave alerts.
-- **Remote Power (`POWER`)** — **Lock**, **Sleep**, **Restart**, or **Shutdown** your PC remotely with confirmation dialogs and a PC-side safety switch.
+- **Per-App Volume Mixer (`Mixer`)** — Master volume + individual sliders, mute buttons, and live LED level meters for every active Windows audio app (like EarTrumpet on your phone).
+- **Multi-App Media Player & Video Remote (`Media`)** — Independently control every running Windows media session (Spotify, Chrome, YouTube, VLC, Netflix, Twitch, etc.) with album artwork, **10 selectable animated/minimal timeline seek bars** (Pac-Man, Ghost, Rainbow Cat, Rocket, Wave Shark, **Custom Any-Character/Emoji Runner**, Simple Pill, Liquid Glass, Waveform, Living Squiggle), quick video hotkeys (`-10s`, `F` Fullscreen, `C` Captions, `+10s`), and **app-only** volume sliders.
+- **Watch Live & Touch Control (`▶ Watch Live` & `Touchpad`)** — Resume watching any PC media window right on your phone/tablet with synced PC audio (`BAV1` + `BAP1`, SD/HD/FHD, WIN/SCR switch, landscape rotate). Toggle **`TOUCH:ON`** to tap, long-press right-click, drag, or 2-finger scroll directly on the live video — or open the multi-touch **Touchpad & Keyboard Remote** from any Media card when watching on your PC monitor/TV.
+- **Stream Deck (`Deck`)** — Trigger global Windows hotkeys (`SendInput`), open URLs, or launch installed PC apps scanned directly from your Start Menu—complete with **real 48×48 Windows app icons**, category filters, and a responsive 2/3/4-column grid.
+- **Discord Control (`Discord`)** — Instant **Mute**, **Deafen**, and **Go Live** controls, plus optional local Discord RPC IPC integration for a live voice-channel member roster and join/leave alerts.
+- **Remote Power (`Power`)** — **Lock**, **Sleep**, **Restart**, or **Shutdown** your PC remotely with confirmation dialogs and a PC-side safety switch.
 
 ### ⚡ Engineered for Efficiency & Security
 - **Near-Zero Idle CPU on Windows** — Event-driven LED meters, bitmap-cached CRT scanlines, cached WASAPI sessions, and tab-aware polling keep idle/tray CPU usage near `0%`.
@@ -52,16 +53,23 @@
 
 ---
 
-## 🎨 Themes & Customization
+## 🎨 Design Studio, Themes & Timelines
 
-Both the Windows receiver and Android companion ship with **10 curated retro CRT palettes** plus deep Android customization:
+Both the Windows receiver and Android companion ship with an interactive **Design Studio** inside **Settings** with **live visual preview before applying**:
 
 <div align="center">
-  <img src="docs/assets/themes.png" alt="Audio Hub 10 Retro Themes" width="100%" />
+  <img src="docs/assets/ui_directions_preview.png" alt="Audio Hub Modern UI Directions & Liquid Glass" width="100%" />
+  <br /><br />
+  <img src="docs/assets/ui_palettes_modern.png" alt="Audio Hub 14 Modern Dark & Frosted Light Palettes" width="100%" />
+  <br /><br />
+  <img src="docs/assets/timeline_characters_preview.png" alt="Audio Hub Animated Character Timelines" width="49%" />
+  <img src="docs/assets/timeline_simple_modern_preview.png" alt="Audio Hub Simple & Modern Timelines" width="49%" />
 </div>
 
-- **10 Palettes**: Matrix Green, Amber CRT, Cyber Cyan, Crimson Synth, Vaporwave, Ultraviolet, Solar Orange, Emerald Mint, Cobalt Blue, Ice Mono.
-- **Android Visual Controls**: 10 mix-and-match accent overrides, **OLED Pure Black** mode, **Sharp / Rounded / Pill** corners, **Outline / Tinted / Neon** buttons, **Slide / Fade / Pop / Off** tab & button animations, compact density, custom header callsign, portrait & landscape layouts, and **hideable tabs**.
+- **8 Selectable Modern Designs with Dynamic Layout Switching**: *Liquid Glass Studio*, *Bento Command Deck*, *Pro Mixer Console*, *Zen Spatial Split*, *Studio Hardware*, *Obsidian Glass*, *Midnight Acoustic*, and *Neo-Cyber Modern* — dynamically switching between a floating Liquid Glass sidebar rail / top glass pill bar on Windows, and a floating Liquid Glass bottom capsule dock + sticky Now-Playing mini-player pill / top glass bar on Android.
+- **14 Dark & Frosted Light Palettes**: 4 curated signature colors per design + full 14-palette library (*Frosted Glacier*, *Liquid Aurora*, *Graphite Vermilion*, *Champagne Gold*, *Prism Rose Quartz*, *Electric Cobalt*, *Velvet Emerald*, *Crimson Carbon*, *Amethyst Mist*, *OLED Titanium*, *Porcelain Light*, *Alabaster Light*, *Neo Matrix*, *Modern Vaporwave*).
+- **3 Liquid Glass Material Modes**: **Here & There**, **Full Glass**, and **Solid Matte**, plus **OLED Pure Black** and optional **CRT Scanlines**.
+- **10 Interactive Media Timeline Styles**: *Pac-Man Arcade*, *Arcade Ghost*, *Rainbow Cat*, *Starlight Rocket*, *Liquid Wave Shark*, *Custom Any Character / Emoji* (with 4 trail styles), *Simple Clean Pill*, *Liquid Glass Capsule*, *Studio Audio Waveform*, and *Living Squiggle Wave* — all live-scrubbable right inside Settings before tapping **Apply Design**.
 
 ---
 
@@ -124,22 +132,22 @@ Mute, Deafen, and Go Live hotkeys work immediately out of the box. To also displ
 ```mermaid
 flowchart LR
     subgraph Android["📱 Android Companion (Kotlin · Zero Deps)"]
-        UI["7 Tabs + 10 Themes<br/>AUDIO · MIXER · MEDIA · DECK · DISCORD · POWER · SET"]
-        AStream["PcmStreamer / PcAudioPlayer"]
-        ACtrl["MixerClient + PcAuth (HMAC-SHA256)"]
+        UI["7 Tabs · Design Studio · 10 Timelines<br/>Audio · Mixer · Media · Deck · Discord · Power · Settings"]
+        AStream["PcmStreamer / PcAudioPlayer / WindowVideoClient"]
+        ACtrl["MixerClient + Touchpad/Watch Input + PcAuth"]
         AFind["PcFinder"]
     end
 
     subgraph Windows["🖥️ Windows Receiver (.NET 8 WPF)"]
         WDisc["DiscoveryResponder<br/>UDP :5531"]
-        WAudio["WifiAudioReceiver + BluetoothReceiver<br/>TCP :5530 · WASAPI / WinRT"]
+        WAudio["WifiAudioReceiver + WindowVideoStreamer<br/>TCP :5530 · WASAPI / DWM / WinRT"]
         WCtrl["ControlServer<br/>TCP :5532 · NDJSON"]
-        WSvc["Mixer · SMTC Media · StreamDeck<br/>Discord RPC · Power · Firewall"]
+        WSvc["Mixer · SMTC Media · WindowInput<br/>StreamDeck · Discord RPC · Power"]
     end
 
     AFind <-->|"UDP 5531<br/>BAH-DISCOVER1 / BAH-HERE1"| WDisc
-    AStream <-->|"TCP 5530 (Auth + PCM)<br/>BAH1 · BAM1 · BAP1"| WAudio
-    ACtrl <-->|"TCP 5532 (Auth + NDJSON)<br/>On-Demand State & Commands"| WCtrl
+    AStream <-->|"TCP 5530 (Auth + PCM / JPEG)<br/>BAH1 · BAM1 · BAP1 · BAV1"| WAudio
+    ACtrl <-->|"TCP 5532 (Auth + NDJSON)<br/>State · Seek · Touch · Keys"| WCtrl
     WCtrl --- WSvc
 ```
 
