@@ -196,6 +196,14 @@ AudioHub/
 
 ---
 
+## 🤝 Contributors
+
+- **[Samy335](https://github.com/Samy335)** — Creator & Maintainer
+- **Antigravity (Google DeepMind)** — AI Engineering Assistant (Design Studio, Timeline Styles, Watch Live Video, Direct Touch Control, Bluetooth & Layout Architecture)
+- **Claude (Anthropic)** — AI Engineering Assistant
+
+---
+
 ## 📄 License
 
 Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
