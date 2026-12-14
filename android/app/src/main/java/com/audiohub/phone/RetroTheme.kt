@@ -52,7 +52,15 @@ data class DesignPreset(
     val id: String,
     val name: String,
     val tagline: String,
-    val bottomDock: Boolean,         // true = floating Liquid Glass bottom dock, false = sleek top glass bar
+    val layoutTag: String,
+    val navMode: String,             // "bottom-dock", "top-pill", "bottom-flush", "top-inline", "top-cyber"
+    val contentGrid: Boolean,        // true = 2-col Bento / Hardware tiles on Audio tab
+    val powerStrip: Boolean,         // true = 4-across DAW power strip on Power tab
+    val headerStyle: String,         // "left", "compact", "centered", "terminal"
+    val borderDp: Float,
+    val cardPadDp: Int,
+    val panelGapDp: Int,
+    val bottomDock: Boolean,         // true = dock at bottom, false = bar at top
     val showMiniPlayer: Boolean,     // true = sticky glass Now-Playing pill above dock
     val cardRadiusDp: Float,
     val buttonRadiusDp: Float,
@@ -194,59 +202,85 @@ object RetroTheme {
     val designs = listOf(
         DesignPreset(
             id = "liquid-studio", name = "Liquid Glass Studio",
-            tagline = "Floating glass dock + sticky mini-player + specular rims",
+            tagline = "Floating glass capsule dock + airy single-column cards + mini-player",
+            layoutTag = "Bottom Dock · Airy Stack",
+            navMode = "bottom-dock", contentGrid = false, powerStrip = false, headerStyle = "left",
+            borderDp = 1.25f, cardPadDp = 16, panelGapDp = 14,
             bottomDock = true, showMiniPlayer = true, cardRadiusDp = 16f, buttonRadiusDp = 12f,
             defaultGlass = "accent", defaultPaletteId = "glacier",
             signaturePalettes = listOf("glacier", "aurora", "amethyst", "porcelain")
         ),
         DesignPreset(
             id = "bento-deck", name = "Bento Command Deck",
-            tagline = "Sleek top glass pill bar + compact modern Bento cards",
+            tagline = "Sleek top pill bar + compact 2-column Bento audio tiles",
+            layoutTag = "Top Bar · 2-Col Bento",
+            navMode = "top-pill", contentGrid = true, powerStrip = false, headerStyle = "compact",
+            borderDp = 1.1f, cardPadDp = 13, panelGapDp = 10,
             bottomDock = false, showMiniPlayer = true, cardRadiusDp = 14f, buttonRadiusDp = 11f,
             defaultGlass = "accent", defaultPaletteId = "aurora",
             signaturePalettes = listOf("aurora", "cobalt", "emerald", "porcelain")
         ),
         DesignPreset(
             id = "pro-console", name = "Pro Mixer Console",
-            tagline = "Studio matte console + frosted glass hero & bottom dock",
-            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 12f, buttonRadiusDp = 10f,
+            tagline = "Full-width bottom DAW bar + compact rack cards + 4-button power strip",
+            layoutTag = "Flush Dock · Rack Strip",
+            navMode = "bottom-flush", contentGrid = false, powerStrip = true, headerStyle = "compact",
+            borderDp = 1.4f, cardPadDp = 12, panelGapDp = 8,
+            bottomDock = true, showMiniPlayer = false, cardRadiusDp = 10f, buttonRadiusDp = 8f,
             defaultGlass = "accent", defaultPaletteId = "rose",
             signaturePalettes = listOf("rose", "crimson", "vermilion", "oled-ti")
         ),
         DesignPreset(
             id = "zen-split", name = "Zen Spatial Split",
-            tagline = "Airy minimalist cards + crystal thin-rim glass capsule dock",
-            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 16f, buttonRadiusDp = 14f,
+            tagline = "Centered editorial header + ultra-spacious thin-rim pill cards",
+            layoutTag = "Centered Zen · Wide Pad",
+            navMode = "bottom-dock", contentGrid = false, powerStrip = false, headerStyle = "centered",
+            borderDp = 0.85f, cardPadDp = 20, panelGapDp = 18,
+            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 18f, buttonRadiusDp = 15f,
             defaultGlass = "accent", defaultPaletteId = "champagne",
             signaturePalettes = listOf("champagne", "alabaster", "oled-ti", "glacier")
         ),
         DesignPreset(
             id = "studio-hardware", name = "Studio Hardware",
-            tagline = "Precision Braun / TE matte hardware console & tactile pads",
-            bottomDock = true, showMiniPlayer = false, cardRadiusDp = 10f, buttonRadiusDp = 8f,
+            tagline = "Flush matte hardware dock + 2x2 tactile grid + monospace readouts",
+            layoutTag = "Matte 2-Col Hardware",
+            navMode = "bottom-flush", contentGrid = true, powerStrip = false, headerStyle = "left",
+            borderDp = 1.9f, cardPadDp = 12, panelGapDp = 10,
+            bottomDock = true, showMiniPlayer = false, cardRadiusDp = 6f, buttonRadiusDp = 4f,
             defaultGlass = "matte", defaultPaletteId = "vermilion",
-            signaturePalettes = listOf("vermilion", "oled-ti", "alabaster", "champagne")
+            signaturePalettes = listOf("vermilion", "oled-ti", "alabaster", "champagne"),
+            useMonoFont = true
         ),
         DesignPreset(
             id = "obsidian-glass", name = "Obsidian Glass",
-            tagline = "Full refractive translucent layers + floating glass dock",
-            bottomDock = true, showMiniPlayer = true, cardRadiusDp = 14f, buttonRadiusDp = 12f,
+            tagline = "Integrated top glass command strip + translucent Full Glass cards",
+            layoutTag = "Top Command · Full Glass",
+            navMode = "top-inline", contentGrid = false, powerStrip = true, headerStyle = "compact",
+            borderDp = 1.35f, cardPadDp = 15, panelGapDp = 12,
+            bottomDock = false, showMiniPlayer = true, cardRadiusDp = 15f, buttonRadiusDp = 12f,
             defaultGlass = "full", defaultPaletteId = "cobalt",
             signaturePalettes = listOf("cobalt", "glacier", "amethyst", "porcelain")
         ),
         DesignPreset(
             id = "midnight-acoustic", name = "Midnight Acoustic",
-            tagline = "Warm Hi-Fi DAC & mastering desk with champagne gold accents",
+            tagline = "Centered Hi-Fi mastering header + floating dock & warm gold hierarchy",
+            layoutTag = "Hi-Fi Centered · Gold",
+            navMode = "bottom-dock", contentGrid = false, powerStrip = true, headerStyle = "centered",
+            borderDp = 0.9f, cardPadDp = 18, panelGapDp = 16,
             bottomDock = true, showMiniPlayer = true, cardRadiusDp = 12f, buttonRadiusDp = 10f,
             defaultGlass = "accent", defaultPaletteId = "champagne",
             signaturePalettes = listOf("champagne", "emerald", "rose", "alabaster")
         ),
         DesignPreset(
             id = "neo-cyber", name = "Neo-Cyber Modern",
-            tagline = "Modernized Audio Hub signature dark neon with sleek cards",
-            bottomDock = false, showMiniPlayer = true, cardRadiusDp = 12f, buttonRadiusDp = 10f,
+            tagline = "Top neon bar + terminal [ _ ] header + sharp 2-col HUD & Consolas",
+            layoutTag = "Top Neon · 2-Col Terminal",
+            navMode = "top-cyber", contentGrid = true, powerStrip = false, headerStyle = "terminal",
+            borderDp = 1.8f, cardPadDp = 13, panelGapDp = 10,
+            bottomDock = false, showMiniPlayer = true, cardRadiusDp = 3f, buttonRadiusDp = 2f,
             defaultGlass = "accent", defaultPaletteId = "matrix",
-            signaturePalettes = listOf("matrix", "vapor", "aurora", "crimson")
+            signaturePalettes = listOf("matrix", "vapor", "aurora", "crimson"),
+            useMonoFont = true
         )
     )
 
@@ -422,12 +456,19 @@ object RetroTheme {
     fun makeLiquidGlassDrawable(ui: UiAppearance, density: Float, radiusDp: Float = ui.cornerRadiusDp, strong: Boolean = false): Drawable {
         val p = ui.palette
         val r = radiusDp * density
-        val strokePx = (1.25f * density).toInt().coerceAtLeast(1)
+        val strokePx = (ui.design.borderDp * density).toInt().coerceAtLeast(1)
 
-        if (ui.glassMode == "matte") {
+        if (ui.glassMode == "matte" || ui.design.id == "neo-cyber") {
+            val strokeColor = if (ui.design.id == "neo-cyber") {
+                withAlpha(p.accent, 195)
+            } else if (p.isLight) {
+                Color.argb(65, 15, 23, 42)
+            } else {
+                Color.argb(72, 255, 255, 255)
+            }
             return GradientDrawable().apply {
                 setColor(p.panel)
-                setStroke(strokePx, if (p.isLight) Color.argb(38, 15, 23, 42) else Color.argb(46, 255, 255, 255))
+                setStroke(strokePx, strokeColor)
                 cornerRadius = r
             }
         }
@@ -475,10 +516,17 @@ object RetroTheme {
             return makeLiquidGlassDrawable(ui, density, ui.cornerRadiusDp, strong = false)
         }
         val p = ui.palette
-        val strokePx = (1.1f * density).toInt().coerceAtLeast(1)
+        val strokePx = (ui.design.borderDp * density).toInt().coerceAtLeast(1)
+        val strokeColor = if (ui.design.id == "neo-cyber") {
+            withAlpha(p.accent, 145)
+        } else if (ui.glassMode == "matte") {
+            if (p.isLight) Color.argb(60, 15, 23, 42) else Color.argb(68, 255, 255, 255)
+        } else {
+            if (p.isLight) Color.argb(34, 15, 23, 42) else Color.argb(44, 255, 255, 255)
+        }
         return GradientDrawable().apply {
             setColor(p.panel)
-            setStroke(strokePx, if (p.isLight) Color.argb(34, 15, 23, 42) else Color.argb(42, 255, 255, 255))
+            setStroke(strokePx, strokeColor)
             cornerRadius = ui.cornerRadiusDp * density
         }
     }
@@ -642,7 +690,13 @@ object RetroTheme {
                 val pb = root.paddingBottom
                 var bgChanged = false
                 if (tag == "glassChrome") {
-                    root.background = makeLiquidGlassDrawable(ui, density, ui.cornerRadiusDp.coerceAtLeast(16f), strong = true)
+                    val chromeRadius = when (ui.design.navMode) {
+                        "bottom-flush" -> 6f
+                        "top-cyber" -> 4f
+                        "top-pill" -> 99f
+                        else -> ui.cornerRadiusDp.coerceAtLeast(16f)
+                    }
+                    root.background = makeLiquidGlassDrawable(ui, density, chromeRadius, strong = true)
                     bgChanged = true
                 } else if (tag == "inputWrap") {
                     root.background = makeInputDrawable(ui, density)
@@ -650,7 +704,14 @@ object RetroTheme {
                 } else if (root.background is LayerDrawable || tag == "panel") {
                     root.tag = "panel"
                     root.background = makePanelDrawable(ui, density)
-                    bgChanged = true
+                    val pad = (ui.design.cardPadDp * density).toInt()
+                    root.setPadding(pad, pad, pad, pad)
+                    val mlp = root.layoutParams as? ViewGroup.MarginLayoutParams
+                    if (mlp != null && mlp.bottomMargin > 0) {
+                        mlp.bottomMargin = (ui.design.panelGapDp * density).toInt()
+                        root.layoutParams = mlp
+                    }
+                    bgChanged = false
                 }
                 if (bgChanged) root.setPadding(pl, pt, pr, pb)
                 for (i in 0 until root.childCount) {

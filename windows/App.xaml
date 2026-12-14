@@ -29,6 +29,8 @@
         <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
         <CornerRadius x:Key="BtnCornerRadius">12</CornerRadius>
         <CornerRadius x:Key="PillCornerRadius">16</CornerRadius>
+        <Thickness x:Key="PanelBorderThickness">1.2</Thickness>
+        <Thickness x:Key="PanelPadding">20,18</Thickness>
         <FontFamily x:Key="UiFontFamily">Segoe UI Variable Display, Segoe UI</FontFamily>
 
         <!-- ================= Typography ================= -->
@@ -72,10 +74,10 @@
         <Style x:Key="Panel" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource PanelSurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1.2"/>
+            <Setter Property="BorderThickness" Value="{DynamicResource PanelBorderThickness}"/>
             <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
-            <Setter Property="Padding" Value="20,18"/>
-            <Setter Property="Margin" Value="0,0,0,16"/>
+            <Setter Property="Padding" Value="{DynamicResource PanelPadding}"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
         </Style>
 
         <Style x:Key="GlassPanel" TargetType="Border">

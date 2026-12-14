@@ -86,7 +86,7 @@
                 android:layout_marginTop="14dp"
                 android:layout_marginBottom="6dp"
                 android:tag="labelAccent"
-                android:text="1. CHOOSE DESIGN LAYOUT (8 MODERN DESIGNS)" />
+                android:text="1. LAYOUT ARCHITECTURE (CHANGES NAV, GRID &amp; HEADER)" />
 
             <HorizontalScrollView
                 android:layout_width="match_parent"

@@ -16,12 +16,14 @@
 
         <!-- Title + Settings button -->
         <LinearLayout
+            android:id="@+id/headerRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <LinearLayout
+                android:id="@+id/headerTitleGroup"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -295,8 +297,16 @@
 
                     </LinearLayout>
 
+                    <!-- Paired Bento / Stack Row for [2] Phone audio & [3] Microphone -->
+                    <LinearLayout
+                        android:id="@+id/audioPairRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
                     <!-- [2] Phone audio -->
                     <LinearLayout
+                        android:id="@+id/audioCardSys"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="14dp"
@@ -305,15 +315,18 @@
                         android:paddingLeft="16dp"
                         android:paddingTop="16dp"
                         android:paddingRight="21dp"
-                        android:paddingBottom="21dp">
+                        android:paddingBottom="21dp"
+                        android:tag="panel">
 
                         <TextView
+                            android:id="@+id/audioSysHeading"
                             style="@style/RetroHeading"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="[2] PHONE AUDIO > PC" />
 
                         <TextView
+                            android:id="@+id/audioSysDesc"
                             style="@style/RetroBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -356,6 +369,7 @@
 
                     <!-- [3] Microphone -->
                     <LinearLayout
+                        android:id="@+id/audioCardMic"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="14dp"
@@ -364,15 +378,18 @@
                         android:paddingLeft="16dp"
                         android:paddingTop="16dp"
                         android:paddingRight="21dp"
-                        android:paddingBottom="21dp">
+                        android:paddingBottom="21dp"
+                        android:tag="panel">
 
                         <TextView
+                            android:id="@+id/audioMicHeading"
                             style="@style/RetroHeading"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="[3] MICROPHONE > PC" />
 
                         <TextView
+                            android:id="@+id/audioMicDesc"
                             style="@style/RetroBody"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -400,6 +417,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="[ START ]" />
+                    </LinearLayout>
+
                     </LinearLayout>
 
                     <!-- [4] PC Audio -> Phone (Wireless Headphones) -->

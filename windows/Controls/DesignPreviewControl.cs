@@ -6,8 +6,8 @@ using AudioHub.Services;
 namespace AudioHub.Controls;
 
 /// <summary>
-/// Live interactive vector preview of any staged Design + Color Palette + Liquid Glass mode
-/// inside Settings before the user clicks Apply Design. Zero timers, redraws only on selection change.
+/// Live interactive vector preview of all 8 Design Architectures + 14 Color Palettes + 3 Liquid Glass modes
+/// inside Windows Settings before clicking Apply Design. Redraws strictly on selection change.
 /// </summary>
 public sealed class DesignPreviewControl : FrameworkElement
 {
@@ -48,7 +48,6 @@ public sealed class DesignPreviewControl : FrameworkElement
         var clip = new RectangleGeometry(new Rect(0, 0, w, h), 14, 14);
         dc.PushClip(clip);
 
-        // Background + optional Liquid Glass ambient glow
         dc.DrawRectangle(new SolidColorBrush(bg), null, new Rect(0, 0, w, h));
         if (_glassMode != "matte" && !oled)
         {
@@ -60,7 +59,7 @@ public sealed class DesignPreviewControl : FrameworkElement
             dc.DrawEllipse(g2, null, new Point(w * 0.80, h * 0.78), w * 0.34, h * 0.55);
         }
 
-        double rad = Math.Clamp(d.CardRadius * 0.65, 6, 12);
+        double rad = d.UseMonoFont ? 2.5 : Math.Clamp(d.CardRadius * 0.65, 4, 13);
         var bTxt = new SolidColorBrush(txt);
         var bMut = new SolidColorBrush(mut);
         var bAcc = new SolidColorBrush(acc);
@@ -68,13 +67,19 @@ public sealed class DesignPreviewControl : FrameworkElement
         var bOnAcc = new SolidColorBrush(onAcc);
         var bSurf2 = new SolidColorBrush(surf2);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var fontFam = new FontFamily(d.UseMonoFont ? "Consolas" : "Segoe UI");
 
         void DrawSurface(Rect r, double corner, bool isGlassChrome)
         {
             bool useGlass = _glassMode == "full" || (_glassMode == "accent" && isGlassChrome);
             Brush fill;
             Pen pen;
-            if (useGlass)
+            if (d.Id == "neo-cyber")
+            {
+                fill = new SolidColorBrush(Color.FromArgb(230, panel.R, panel.G, panel.B));
+                pen = new Pen(new SolidColorBrush(Color.FromArgb(190, acc.R, acc.G, acc.B)), 1.4);
+            }
+            else if (useGlass)
             {
                 var lg = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
                 if (t.IsLight)
@@ -97,7 +102,7 @@ public sealed class DesignPreviewControl : FrameworkElement
             else
             {
                 fill = new SolidColorBrush(panel);
-                pen = new Pen(new SolidColorBrush(t.IsLight ? Color.FromArgb(38, 15, 23, 42) : Color.FromArgb(48, 255, 255, 255)), 1.0);
+                pen = new Pen(new SolidColorBrush(t.IsLight ? Color.FromArgb(55, 15, 23, 42) : Color.FromArgb(65, 255, 255, 255)), d.BorderThickness * 0.8);
             }
             dc.DrawRoundedRectangle(fill, pen, r, corner, corner);
         }
@@ -105,133 +110,191 @@ public sealed class DesignPreviewControl : FrameworkElement
         void DrawText(string text, double x, double y, double size, Brush brush, bool bold = false)
         {
             var ft = new FormattedText(
-                text,
-                CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal),
-                size,
-                brush,
-                dpi);
+                text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new Typeface(fontFam, FontStyles.Normal, bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal),
+                size, brush, dpi);
             dc.DrawText(ft, new Point(x, y));
         }
 
-        // Render miniature layout specific to the staged Design Preset!
-        if (d.NavMode is "top-pill" or "console")
+        void DrawHorizNav(double x, double y, double navW, double corner, bool isCyber)
         {
-            // Top Floating Glass Pill Bar
-            var topR = new Rect(14, 12, w - 28, 30);
-            DrawSurface(topR, 15, isGlassChrome: true);
-            DrawText("Audio Hub", 26, 19, 11, bTxt, bold: true);
+            DrawSurface(new Rect(x, y, navW, 28), corner, isGlassChrome: true);
+            DrawText(isCyber ? "AUDIO_HUB _" : "Audio Hub", x + 12, y + 7, 10.5, isCyber ? bAcc : bTxt, bold: true);
             string[] pills = { "Bluetooth", "Wi-Fi", "Settings" };
-            double px = 112;
+            double px = x + 114;
             for (int i = 0; i < pills.Length; i++)
             {
                 if (i == 1)
                 {
-                    dc.DrawRoundedRectangle(bAcc, null, new Rect(px, 16, 56, 22), 11, 11);
-                    DrawText(pills[i], px + 14, 20, 9.5, bOnAcc, bold: true);
+                    dc.DrawRoundedRectangle(bAcc, null, new Rect(px, y + 4, 54, 20), isCyber ? 2 : 10, isCyber ? 2 : 10);
+                    DrawText(pills[i], px + 12, y + 7, 9, bOnAcc, bold: true);
                 }
                 else
                 {
-                    DrawText(pills[i], px + 8, 20, 9.5, bMut);
+                    DrawText(pills[i], px + 6, y + 7, 9, bMut);
                 }
-                px += 68;
+                px += 66;
             }
-            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(48, sec.R, sec.G, sec.B)), null, new Rect(w - 64, 17, 42, 20), 10, 10);
-            DrawText("LIVE", w - 54, 21, 9, bSec, bold: true);
-
-            if (d.Id == "pro-console")
-            {
-                // Pro Mixer Console: 5 Vertical DAW Channel Strips!
-                int count = 5;
-                double gap = 10;
-                double stripW = (w - 28 - gap * (count - 1)) / count;
-                string[] ch = { "MASTER", "PHONE", "CHROME", "SPOTIFY", "DISCORD" };
-                double[] lvl = { 0.82, 0.66, 0.74, 0.52, 0.88 };
-                for (int i = 0; i < count; i++)
-                {
-                    double sx = 14 + i * (stripW + gap);
-                    var sr = new Rect(sx, 52, stripW, h - 64);
-                    DrawSurface(sr, rad, isGlassChrome: false);
-                    DrawText(ch[i], sx + 8, 59, 8, bMut, bold: true);
-                    double trackH = sr.Height - 54;
-                    double fx = sx + stripW * 0.34;
-                    dc.DrawRoundedRectangle(bSurf2, null, new Rect(fx, 76, 6, trackH), 3, 3);
-                    double fillH = trackH * lvl[i];
-                    var chCol = i % 2 == 0 ? bAcc : bSec;
-                    dc.DrawRoundedRectangle(chCol, null, new Rect(fx, 76 + trackH - fillH, 6, fillH), 3, 3);
-                    DrawSurface(new Rect(fx - 7, 76 + trackH - fillH - 6, 20, 12), 4, isGlassChrome: true);
-                    // Mini LEDs
-                    for (int l = 0; l < 7; l++)
-                    {
-                        double ly = 76 + trackH - (l + 1) * (trackH / 7.5);
-                        dc.DrawRoundedRectangle(l < (int)(lvl[i] * 7) ? chCol : bSurf2, null, new Rect(sx + stripW * 0.64, ly, 8, 5), 2, 2);
-                    }
-                    dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(45, acc.R, acc.G, acc.B)), null, new Rect(sx + 8, sr.Bottom - 22, stripW - 16, 15), 5, 5);
-                }
-            }
-            else
-            {
-                // Bento Command Deck / Neo-Cyber: 2-column Bento grid
-                double colW = (w - 38) / 2;
-                DrawSurface(new Rect(14, 52, colW, 74), rad, isGlassChrome: false);
-                DrawText("WI-FI RECEIVER", 24, 60, 8.5, bAcc, bold: true);
-                DrawText("482 917", 24, 78, 16, bTxt, bold: true);
-                dc.DrawRoundedRectangle(bAcc, null, new Rect(14 + colW - 68, 84, 58, 22), 11, 11);
-                DrawText("Active", 14 + colW - 54, 88, 9.5, bOnAcc, bold: true);
-
-                DrawSurface(new Rect(24 + colW, 52, colW, 74), rad, isGlassChrome: true);
-                DrawText("NOW PLAYING", 34 + colW, 60, 8.5, bSec, bold: true);
-                DrawText("YouTube · Live", 34 + colW, 76, 10.5, bTxt, bold: true);
-                DrawMiniPacman(dc, 34 + colW, 99, colW - 20, acc, txt);
-
-                // Bottom wide meter strip
-                DrawSurface(new Rect(14, 134, w - 28, h - 146), rad, isGlassChrome: false);
-                DrawText("ACTIVE ROUTES", 24, 142, 8.5, bMut, bold: true);
-                double barW = w - 135;
-                dc.DrawRoundedRectangle(bSurf2, null, new Rect(106, 162, barW, 8), 4, 4);
-                dc.DrawRoundedRectangle(bAcc, null, new Rect(106, 162, barW * 0.74, 8), 4, 4);
-                DrawText("Master", 24, 158, 9.5, bTxt, bold: true);
-            }
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(48, sec.R, sec.G, sec.B)), null, new Rect(x + navW - 50, y + 5, 40, 18), 9, 9);
+            DrawText("LIVE", x + navW - 41, y + 8, 8.5, bSec, bold: true);
         }
-        else
+
+        void DrawSideNav(double x, double width, double corner)
         {
-            // Left Sidebar Rail / Zen Spatial Split Layout
-            double railW = d.NavMode == "split" ? 132 : 108;
-            var railR = new Rect(14, 12, railW, h - 24);
-            DrawSurface(railR, d.Id == "liquid-studio" ? 16 : rad, isGlassChrome: true);
-            DrawText("Audio Hub", 24, 22, 11.5, bTxt, bold: true);
-            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(46, acc.R, acc.G, acc.B)), null, new Rect(22, 46, railW - 16, 24), 8, 8);
-            dc.DrawRoundedRectangle(bAcc, null, new Rect(22, 51, 3, 14), 1.5, 1.5);
-            DrawText("Wi-Fi Link", 32, 51, 9.5, bAcc, bold: true);
-            DrawText("Bluetooth", 32, 79, 9.5, bMut);
-            DrawText("Settings", 32, 103, 9.5, bMut);
+            DrawSurface(new Rect(x, 12, width, h - 24), corner, isGlassChrome: true);
+            DrawText("Audio Hub", x + 10, 22, 11, bTxt, bold: true);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(46, acc.R, acc.G, acc.B)), null, new Rect(x + 8, 46, width - 16, 22), Math.Min(corner, 8), Math.Min(corner, 8));
+            dc.DrawRoundedRectangle(bAcc, null, new Rect(x + 8, 50, 3, 14), 1.5, 1.5);
+            DrawText("Wi-Fi Link", x + 18, 50, 9, bAcc, bold: true);
+            DrawText("Bluetooth", x + 18, 77, 9, bMut);
+            DrawText("Settings", x + 18, 101, 9, bMut);
+        }
 
-            // Right workspace cards
-            double mx = 14 + railW + 12;
-            double mw = w - mx - 14;
-            DrawSurface(new Rect(mx, 12, mw, 82), rad, isGlassChrome: _glassMode == "full");
-            DrawText("WI-FI RECEIVER", mx + 12, 20, 8.5, bMut, bold: true);
-            dc.DrawRoundedRectangle(bAcc, null, new Rect(mx + mw - 58, 18, 46, 18), 9, 9);
-            DrawText("LIVE", mx + mw - 46, 21, 8.5, bOnAcc, bold: true);
-            dc.DrawRoundedRectangle(bSurf2, null, new Rect(mx + 12, 46, 114, 34), 8, 8);
-            DrawText("482 917", mx + 26, 53, 14, bAcc, bold: true);
-            // Mini LEDs
-            double lx = mx + 138;
-            for (int k = 0; k < 10 && lx + 10 < mx + mw - 8; k++)
+        switch (d.Id)
+        {
+            case "pro-console": // Bottom Dock + 3-Column Hardware Rack Strips
             {
-                var lb = k < 7 ? bAcc : k < 9 ? bSec : bSurf2;
-                dc.DrawRoundedRectangle(lb, null, new Rect(lx, 50, 7, 24), 2, 2);
-                lx += 11;
+                double colGap = 10;
+                double colW = (w - 28 - colGap * 2) / 3;
+                string[] titles = { "WI-FI LINK", "PAIR CODE", "PHONE MIC" };
+                for (int i = 0; i < 3; i++)
+                {
+                    double cx = 14 + i * (colW + colGap);
+                    var r = new Rect(cx, 12, colW, h - 54);
+                    DrawSurface(r, rad, isGlassChrome: i == 0);
+                    DrawText(titles[i], cx + 10, 20, 8.5, i == 1 ? bSec : bAcc, bold: true);
+                    if (i == 0)
+                    {
+                        DrawMiniPacman(dc, cx + 10, 46, colW - 20, acc, txt);
+                        dc.DrawRoundedRectangle(bAcc, null, new Rect(cx + 10, r.Bottom - 26, colW - 20, 16), 5, 5);
+                        DrawText("Listening", cx + 28, r.Bottom - 24, 8.5, bOnAcc, bold: true);
+                    }
+                    else if (i == 1)
+                    {
+                        dc.DrawRoundedRectangle(bSurf2, null, new Rect(cx + 10, 44, colW - 20, 32), 6, 6);
+                        DrawText("482 917", cx + 20, 52, 13, bSec, bold: true);
+                    }
+                    else
+                    {
+                        dc.DrawRoundedRectangle(bSurf2, null, new Rect(cx + 10, 46, colW - 20, 8), 4, 4);
+                        dc.DrawRoundedRectangle(bAcc, null, new Rect(cx + 10, 46, (colW - 20) * 0.72, 8), 4, 4);
+                    }
+                }
+                DrawHorizNav(14, h - 38, w - 28, 12, isCyber: false);
+                break;
             }
+            case "neo-cyber": // Bottom Cyber Dock + Sharp 2-Column Cyber HUD Grid
+            {
+                double colW = (w - 38) / 2;
+                DrawSurface(new Rect(14, 12, colW, h - 54), 3, isGlassChrome: true);
+                DrawText("LINK // 5530", 24, 20, 8.5, bAcc, bold: true);
+                DrawMiniPacman(dc, 24, 44, colW - 20, acc, txt);
+                dc.DrawRoundedRectangle(bAcc, null, new Rect(24, 72, colW - 20, 18), 2, 2);
+                DrawText("[ RECEIVING ]", 42, 75, 8.5, bOnAcc, bold: true);
 
-            // Bottom card with mini Pac-Man + slider
-            DrawSurface(new Rect(mx, 102, mw, h - 114), rad, isGlassChrome: d.Id == "liquid-studio");
-            DrawText("MEDIA & MIXER SYNC", mx + 12, 110, 8.5, bSec, bold: true);
-            DrawMiniPacman(dc, mx + 12, 130, mw - 24, acc, txt);
-            dc.DrawRoundedRectangle(bSurf2, null, new Rect(mx + 12, 158, mw - 24, 7), 3.5, 3.5);
-            dc.DrawRoundedRectangle(bAcc, null, new Rect(mx + 12, 158, (mw - 24) * 0.68, 7), 3.5, 3.5);
-            dc.DrawEllipse(bTxt, null, new Point(mx + 12 + (mw - 24) * 0.68, 161.5), 5.5, 5.5);
+                DrawSurface(new Rect(24 + colW, 12, colW, 64), 3, isGlassChrome: false);
+                DrawText("PAIR // 482 917", 34 + colW, 20, 11, bSec, bold: true);
+                DrawText("HMAC-SHA256", 34 + colW, 42, 8.5, bMut);
+
+                DrawSurface(new Rect(24 + colW, 84, colW, h - 126), 3, isGlassChrome: false);
+                DrawText("MIC // VB-CABLE", 34 + colW, 92, 8.5, bMut, bold: true);
+                DrawHorizNav(10, h - 36, w - 20, 3, isCyber: true);
+                break;
+            }
+            case "studio-hardware": // Right-Hand Tactile Rail + Matte 2-Col Grid
+            {
+                double railW = 108;
+                DrawSideNav(w - 14 - railW, railW, 6);
+                double mw = w - railW - 40;
+                double half = (mw - 10) / 2;
+                DrawSurface(new Rect(14, 12, half, 86), 5, isGlassChrome: false);
+                DrawText("01 · LINK", 24, 22, 8.5, bAcc, bold: true);
+                dc.DrawRoundedRectangle(bAcc, null, new Rect(24, 62, half - 20, 18), 3, 3);
+
+                DrawSurface(new Rect(24 + half, 12, half, 86), 5, isGlassChrome: false);
+                DrawText("02 · PAIR", 34 + half, 22, 8.5, bSec, bold: true);
+                DrawText("482 917", 34 + half, 46, 13, bTxt, bold: true);
+
+                DrawSurface(new Rect(14, 106, mw, h - 118), 5, isGlassChrome: false);
+                DrawText("03 · VIRTUAL MIC", 24, 116, 8.5, bMut, bold: true);
+                DrawMiniPacman(dc, 24, 142, mw - 20, acc, txt);
+                break;
+            }
+            case "bento-deck":
+            case "obsidian-glass": // Top Bar + 2-Column Symmetric Bento / Full Glass Grid
+            {
+                bool bleed = d.Id == "obsidian-glass";
+                DrawHorizNav(bleed ? 6 : 14, bleed ? 6 : 12, bleed ? w - 12 : w - 28, bleed ? 10 : 15, isCyber: false);
+                double colW = (w - 38) / 2;
+                double topY = bleed ? 42 : 50;
+                DrawSurface(new Rect(14, topY, colW, 74), rad, isGlassChrome: bleed);
+                DrawText("WI-FI LINK", 24, topY + 8, 8.5, bAcc, bold: true);
+                dc.DrawRoundedRectangle(bSurf2, null, new Rect(24, topY + 28, colW - 20, 8), 4, 4);
+                dc.DrawRoundedRectangle(bAcc, null, new Rect(24, topY + 28, (colW - 20) * 0.72, 8), 4, 4);
+
+                DrawSurface(new Rect(24 + colW, topY, colW, 74), rad, isGlassChrome: true);
+                DrawText("PAIRING CODE", 34 + colW, topY + 8, 8.5, bSec, bold: true);
+                DrawText("482 917", 34 + colW, topY + 28, 15, bTxt, bold: true);
+
+                DrawSurface(new Rect(14, topY + 82, w - 28, h - topY - 94), rad, isGlassChrome: bleed);
+                DrawText("PHONE MICROPHONE & STREAM", 24, topY + 90, 8.5, bMut, bold: true);
+                DrawMiniPacman(dc, 24, topY + 110, w - 48, acc, txt);
+                break;
+            }
+            case "zen-split": // Wide Split Sidebar + Asymmetric 60/40 Dual-Pane Workspace
+            {
+                double railW = 122;
+                DrawSideNav(14, railW, 16);
+                double mx = 14 + railW + 12;
+                double mw = w - mx - 14;
+                double leftW = mw * 0.58;
+                double rightW = mw - leftW - 10;
+                DrawSurface(new Rect(mx, 12, leftW, h - 24), 16, isGlassChrome: true);
+                DrawText("PRIMARY LINK", mx + 12, 22, 8.5, bAcc, bold: true);
+                DrawMiniPacman(dc, mx + 12, 52, leftW - 24, acc, txt);
+                dc.DrawRoundedRectangle(bAcc, null, new Rect(mx + 12, h - 42, leftW - 24, 18), 9, 9);
+
+                DrawSurface(new Rect(mx + leftW + 10, 12, rightW, (h - 32) / 2), 16, isGlassChrome: false);
+                DrawText("482 917", mx + leftW + 22, 36, 13, bSec, bold: true);
+                DrawSurface(new Rect(mx + leftW + 10, 20 + (h - 32) / 2, rightW, (h - 32) / 2), 16, isGlassChrome: false);
+                DrawText("MIC OUT", mx + leftW + 22, 30 + (h - 32) / 2, 8.5, bMut, bold: true);
+                break;
+            }
+            case "midnight-acoustic": // Editorial Left Rail + Hero Top Card + 2-Col Deck Underneath
+            {
+                double railW = 102;
+                DrawSideNav(14, railW, 12);
+                double mx = 14 + railW + 12;
+                double mw = w - mx - 14;
+                DrawSurface(new Rect(mx, 12, mw, 78), rad, isGlassChrome: true);
+                DrawText("MASTER RECEIVER · HI-FI", mx + 12, 20, 8.5, bAcc, bold: true);
+                DrawMiniPacman(dc, mx + 12, 46, mw - 24, acc, txt);
+
+                double colW = (mw - 10) / 2;
+                DrawSurface(new Rect(mx, 98, colW, h - 110), rad, isGlassChrome: false);
+                DrawText("482 917", mx + 14, 122, 13, bSec, bold: true);
+                DrawSurface(new Rect(mx + colW + 10, 98, colW, h - 110), rad, isGlassChrome: false);
+                DrawText("CABLE IN", mx + colW + 24, 122, 9.5, bMut, bold: true);
+                break;
+            }
+            default: // liquid-studio: Floating Left Rail + Wide Single-Column Airy Stack
+            {
+                double railW = 108;
+                DrawSideNav(14, railW, 16);
+                double mx = 14 + railW + 12;
+                double mw = w - mx - 14;
+                DrawSurface(new Rect(mx, 12, mw, 84), 16, isGlassChrome: false);
+                DrawText("WI-FI RECEIVER", mx + 12, 20, 8.5, bMut, bold: true);
+                dc.DrawRoundedRectangle(bAcc, null, new Rect(mx + mw - 58, 18, 46, 18), 9, 9);
+                DrawText("LIVE", mx + mw - 46, 21, 8.5, bOnAcc, bold: true);
+                dc.DrawRoundedRectangle(bSurf2, null, new Rect(mx + 12, 48, 114, 34), 8, 8);
+                DrawText("482 917", mx + 26, 55, 14, bAcc, bold: true);
+
+                DrawSurface(new Rect(mx, 104, mw, h - 116), 16, isGlassChrome: true);
+                DrawText("MEDIA & MIXER SYNC", mx + 12, 112, 8.5, bSec, bold: true);
+                DrawMiniPacman(dc, mx + 12, 134, mw - 24, acc, txt);
+                break;
+            }
         }
 
         dc.Pop();
@@ -248,7 +311,6 @@ public sealed class DesignPreviewControl : FrameworkElement
         {
             dc.DrawEllipse(dotB, null, new Point(dx, y + 7), 1.8, 1.8);
         }
-        // Classic golden Pac-Man wedge
         var pacGeo = new StreamGeometry();
         using (var ctx = pacGeo.Open())
         {

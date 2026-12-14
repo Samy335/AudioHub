@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:AudioHub.Controls"
         Title="Audio Hub"
-        Width="780" Height="740" MinWidth="600" MinHeight="520"
+        Width="860" Height="760" MinWidth="620" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource TextBrush}"
@@ -11,16 +11,18 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SidebarColumn" Width="196"/>
+            <ColumnDefinition x:Name="LeftRailCol" Width="196"/>
             <ColumnDefinition Width="*"/>
+            <ColumnDefinition x:Name="RightRailCol" Width="0"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition x:Name="TopBarRow" Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition x:Name="BottomDockRow" Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- ================= FLOATING LIQUID GLASS LEFT SIDEBAR (rail / split designs) ================= -->
-        <Border x:Name="SidebarPanel" Grid.Column="0" Grid.RowSpan="2"
+        <!-- ================= FLOATING / SIDEBAR RAIL (moves between Left Column 0 & Right Column 2) ================= -->
+        <Border x:Name="SidebarPanel" Grid.Column="0" Grid.Row="0" Grid.RowSpan="3"
                 Style="{StaticResource GlassPanel}"
                 Margin="14,14,0,14" Padding="14,16">
             <DockPanel LastChildFill="True">
@@ -52,14 +54,16 @@
             </DockPanel>
         </Border>
 
-        <!-- ================= FLOATING LIQUID GLASS TOP BAR (top-pill / console designs) ================= -->
-        <Border x:Name="TopBarPanel" Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0"
+        <!-- ================= FLOATING / DOCKED HORIZONTAL NAV BAR (moves between Top Row 0 & Bottom Row 2) ================= -->
+        <Border x:Name="TopBarPanel" Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="0"
                 Style="{StaticResource GlassPanel}"
                 Margin="18,14,18,6" Padding="14,10" Visibility="Collapsed">
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,18,0">
                     <Ellipse Width="10" Height="10" Fill="{DynamicResource GreenBrush}" Margin="0,0,8,0"/>
                     <TextBlock Text="Audio Hub" Style="{StaticResource Title}" FontSize="18" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TopBlinkCursor" Text="_" Style="{StaticResource Title}" FontSize="18"
+                               Foreground="{DynamicResource GreenBrush}" Visibility="Collapsed" VerticalAlignment="Center"/>
                     <TextBlock Text="v2.2" Style="{StaticResource Label}" Margin="8,3,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
@@ -79,12 +83,23 @@
             <Grid Margin="18,14,18,18">
 
                 <!-- ================= BLUETOOTH TAB ================= -->
-                <StackPanel x:Name="PageBluetooth">
-                    <Border Style="{StaticResource Panel}">
+                <Grid x:Name="PageBluetooth">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="BtCol0" Width="*"/>
+                        <ColumnDefinition x:Name="BtCol1" Width="0"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border x:Name="BtMainCard" Grid.Column="0" Grid.Row="0" Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
-                                <Button DockPanel.Dock="Right" Content="Refresh"
-                                        Style="{StaticResource GhostButton}" Click="Refresh_Click"/>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Windows BT Settings" Style="{StaticResource GhostButton}" Click="OpenBtSettings_Click"/>
+                                    <Button Content="Refresh" Style="{StaticResource GhostButton}" Margin="0" Click="Refresh_Click"/>
+                                </StackPanel>
                                 <TextBlock Text="Bluetooth Audio Receiver" Style="{StaticResource Heading}"
                                            VerticalAlignment="Center"/>
                             </DockPanel>
@@ -112,7 +127,7 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <TextBlock x:Name="BtMessage" Style="{StaticResource Dim}" Margin="2,4,0,0"/>
+                            <TextBlock x:Name="BtMessage" Foreground="{DynamicResource AmberBrush}" TextWrapping="Wrap" Margin="2,6,0,0"/>
 
                             <StackPanel Orientation="Horizontal" Margin="0,16,0,8">
                                 <Ellipse x:Name="LightBt" Width="12" Height="12" Margin="0,0,10,0"
@@ -124,13 +139,40 @@
                                     Style="{StaticResource RetroButton}" Click="BtToggle_Click"/>
                         </StackPanel>
                     </Border>
-                </StackPanel>
+
+                    <Border x:Name="BtHelperCard" Grid.Column="0" Grid.Row="1" Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock Text="Bluetooth Connection Checklist" Style="{StaticResource Heading}" Margin="0,0,0,10"/>
+                            <Border Style="{StaticResource InsetBox}" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="1. Pair Phone Once" Style="{StaticResource Label}" Margin="0,0,0,3"/>
+                                    <TextBlock Style="{StaticResource Dim}" Text="Open Windows Bluetooth Settings, pair your phone, and ensure PC Bluetooth stays ON."/>
+                                    <TextBlock Text="2. Wait 2 Seconds on Reconnect" Style="{StaticResource Label}" Margin="0,10,0,3"/>
+                                    <TextBlock Style="{StaticResource Dim}" Text="After disconnecting, Windows needs ~1.5s to close the A2DP driver before reconnecting."/>
+                                    <TextBlock Text="3. Keep Media Active" Style="{StaticResource Label}" Margin="0,10,0,3"/>
+                                    <TextBlock Style="{StaticResource Dim}" Text="If audio starts silent, Audio Hub automatically nudges the Windows mixer session after 3 seconds."/>
+                                </StackPanel>
+                            </Border>
+                            <Button Content="Open Windows Bluetooth Settings" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="OpenBtSettings_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
                 <!-- ================= WI-FI TAB ================= -->
-                <StackPanel x:Name="PageWifi" Visibility="Collapsed">
+                <Grid x:Name="PageWifi" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="WifiCol0" Width="*"/>
+                        <ColumnDefinition x:Name="WifiCol1" Width="0"/>
+                        <ColumnDefinition x:Name="WifiCol2" Width="0"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
                     <!-- Wi-Fi Link & Status -->
-                    <Border Style="{StaticResource Panel}">
+                    <Border x:Name="WifiLinkCard" Grid.Column="0" Grid.Row="0" Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
                                 <TextBlock Text="Wi-Fi Audio &amp; Control Link" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
@@ -146,7 +188,7 @@
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="136"/>
+                                    <ColumnDefinition Width="116"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
@@ -157,27 +199,27 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <Ellipse x:Name="LightListen" Grid.Row="0" Width="12" Height="12" Margin="0,3,12,11"
+                                <Ellipse x:Name="LightListen" Grid.Row="0" Width="12" Height="12" Margin="0,3,10,10"
                                          Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="Receiver" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailListen" Grid.Row="0" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="DetailListen" Grid.Row="0" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,8"/>
 
-                                <Ellipse x:Name="LightAudio" Grid.Row="1" Width="12" Height="12" Margin="0,3,12,11"
+                                <Ellipse x:Name="LightAudio" Grid.Row="1" Width="12" Height="12" Margin="0,3,10,10"
                                          Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="Phone Audio" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailAudio" Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="DetailAudio" Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,8"/>
 
-                                <Ellipse x:Name="LightMic" Grid.Row="2" Width="12" Height="12" Margin="0,3,12,11"
+                                <Ellipse x:Name="LightMic" Grid.Row="2" Width="12" Height="12" Margin="0,3,10,10"
                                          Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="Microphone" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailMic" Grid.Row="2" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="DetailMic" Grid.Row="2" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,8"/>
 
-                                <Ellipse x:Name="LightPcAudio" Grid.Row="3" Width="12" Height="12" Margin="0,3,12,11"
+                                <Ellipse x:Name="LightPcAudio" Grid.Row="3" Width="12" Height="12" Margin="0,3,10,10"
                                          Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
                                 <TextBlock Grid.Row="3" Grid.Column="1" Text="PC → Phone" Style="{StaticResource Label}" VerticalAlignment="Top"/>
-                                <TextBlock x:Name="DetailPcAudio" Grid.Row="3" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="DetailPcAudio" Grid.Row="3" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,8"/>
 
-                                <Ellipse x:Name="LightMixer" Grid.Row="4" Width="12" Height="12" Margin="0,3,12,4"
+                                <Ellipse x:Name="LightMixer" Grid.Row="4" Width="12" Height="12" Margin="0,3,10,4"
                                          Fill="{DynamicResource LedOffBrush}" Stroke="{DynamicResource PanelBorderBrush}" StrokeThickness="1"/>
                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="Volume Mixer" Style="{StaticResource Label}" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="DetailMixer" Grid.Row="4" Grid.Column="2" Style="{StaticResource Body}" Margin="0,0,0,4"/>
@@ -201,7 +243,7 @@
                     </Border>
 
                     <!-- Pairing Code -->
-                    <Border Style="{StaticResource Panel}">
+                    <Border x:Name="WifiPairCard" Grid.Column="0" Grid.Row="1" Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
                                 <Button x:Name="NewCodeBtn" DockPanel.Dock="Right" Content="New Code"
@@ -212,7 +254,7 @@
                                        Text="Only paired devices can connect. Enter this single-use code on your Android app and tap Pair."/>
 
                             <Border Style="{StaticResource InsetBox}" BorderBrush="{DynamicResource AmberBrush}">
-                                <TextBlock x:Name="CodeText" Text="--- ---" FontFamily="Consolas" FontSize="34" FontWeight="Bold"
+                                <TextBlock x:Name="CodeText" Text="--- ---" FontFamily="Consolas" FontSize="32" FontWeight="Bold"
                                            Foreground="{DynamicResource AmberBrush}" HorizontalAlignment="Center"/>
                             </Border>
                             <TextBlock x:Name="CodeInfoText" Style="{StaticResource Dim}" Margin="0,10,0,4" TextWrapping="Wrap"/>
@@ -237,7 +279,7 @@
                     </Border>
 
                     <!-- Phone Microphone -->
-                    <Border Style="{StaticResource Panel}">
+                    <Border x:Name="WifiMicCard" Grid.Column="0" Grid.Row="2" Style="{StaticResource Panel}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
                                 <Button DockPanel.Dock="Right" Content="Refresh"
@@ -276,13 +318,21 @@
                             <TextBlock x:Name="MicStatus" Style="{StaticResource Dim}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                </Grid>
 
                 <!-- ================= DESIGN STUDIO & SETTINGS TAB ================= -->
-                <StackPanel x:Name="PageSettings" Visibility="Collapsed">
+                <Grid x:Name="PageSettings" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="SettingsCol0" Width="*"/>
+                        <ColumnDefinition x:Name="SettingsCol1" Width="0"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
                     <!-- LIVE DESIGN STUDIO CARD WITH PREVIEW BEFORE APPLY! -->
-                    <Border Style="{StaticResource GlassPanel}" Margin="0,0,0,16">
+                    <Border x:Name="DesignStudioCard" Grid.Column="0" Grid.Row="0" Style="{StaticResource GlassPanel}" Margin="0,0,0,16">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -299,12 +349,12 @@
                             </DockPanel>
 
                             <!-- Live Vector Miniature Preview Canvas -->
-                            <c:DesignPreviewControl x:Name="DesignPreview" Height="204" Margin="0,4,0,14"/>
+                            <c:DesignPreviewControl x:Name="DesignPreview" Height="196" Margin="0,4,0,14"/>
 
-                            <TextBlock Text="1. Choose Design Layout (8 Modern Designs)" Style="{StaticResource Label}" Margin="0,2,0,8"/>
+                            <TextBlock Text="1. Layout Architecture (Changes Nav Bar, Columns &amp; Borders)" Style="{StaticResource Label}" Margin="0,2,0,8"/>
                             <WrapPanel x:Name="DesignPresetsPanel" Margin="0,0,0,12"/>
 
-                            <TextBlock x:Name="SignatureColorsLabel" Text="2. Curated Colors for This Design" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="SignatureColorsLabel" Text="2. Curated Colors for This Layout" Style="{StaticResource Label}" Margin="0,0,0,8"/>
                             <WrapPanel x:Name="DesignColorsPanel" Margin="0,0,0,10"/>
 
                             <TextBlock Text="All 14 Color Palettes (Dark &amp; Frosted Light)" Style="{StaticResource Dim}" Margin="0,0,0,6"/>
@@ -334,7 +384,7 @@
                     </Border>
 
                     <!-- GENERAL & SYSTEM SETTINGS -->
-                    <Border Style="{StaticResource Panel}">
+                    <Border x:Name="SystemSettingsCard" Grid.Column="0" Grid.Row="1" Style="{StaticResource Panel}">
                         <StackPanel>
                             <TextBlock Text="System &amp; Audio Settings" Style="{StaticResource Heading}" Margin="0,0,0,14"/>
 
@@ -428,12 +478,12 @@
                             <TextBlock x:Name="SettingsMessage" Foreground="{DynamicResource RedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                         </StackPanel>
                     </Border>
-                </StackPanel>
+                </Grid>
             </Grid>
         </ScrollViewer>
 
         <!-- Optional CRT scanlines overlay (cached bitmap, zero idle CPU) -->
-        <Rectangle x:Name="ScanlinesOverlay" Grid.ColumnSpan="2" Grid.RowSpan="2" IsHitTestVisible="False" CacheMode="BitmapCache" Visibility="Collapsed">
+        <Rectangle x:Name="ScanlinesOverlay" Grid.ColumnSpan="3" Grid.RowSpan="3" IsHitTestVisible="False" CacheMode="BitmapCache" Visibility="Collapsed">
             <Rectangle.Fill>
                 <DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute"
                               Viewbox="0,0,4,4" ViewboxUnits="Absolute">

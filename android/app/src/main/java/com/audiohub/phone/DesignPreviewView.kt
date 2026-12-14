@@ -78,12 +78,18 @@ class DesignPreviewView @JvmOverloads constructor(
         }
 
         val pad = 12f * dp
-        val cardR = (d.cardRadiusDp * 0.78f).coerceIn(6f, 14f) * dp
+        val cardR = if (d.useMonoFont) 3f * dp else (d.cardRadiusDp * 0.78f).coerceIn(5f, 15f) * dp
 
         fun drawSurface(l: Float, t: Float, r: Float, b: Float, cr: Float, isGlassChrome: Boolean) {
             val useGlass = ui.glassMode == "full" || (ui.glassMode == "accent" && isGlassChrome)
             rect.set(l, t, r, b)
-            if (useGlass) {
+            if (d.id == "neo-cyber") {
+                fillPaint.color = p.panel
+                canvas.drawRoundRect(rect, cr, cr, fillPaint)
+                strokePaint.strokeWidth = 1.6f * dp
+                strokePaint.color = RetroTheme.withAlpha(p.accent, 200)
+                canvas.drawRoundRect(rect, cr, cr, strokePaint)
+            } else if (useGlass) {
                 val topC = if (p.isLight) Color.argb(235, 255, 255, 255)
                     else RetroTheme.withAlpha(RetroTheme.blend(p.panel, Color.WHITE, 0.14f), 215)
                 val botC = if (p.isLight) RetroTheme.withAlpha(p.surface2, 210)
@@ -104,38 +110,42 @@ class DesignPreviewView @JvmOverloads constructor(
             } else {
                 fillPaint.color = p.panel
                 canvas.drawRoundRect(rect, cr, cr, fillPaint)
-                strokePaint.strokeWidth = 1f * dp
-                strokePaint.color = if (p.isLight) Color.argb(38, 15, 23, 42) else Color.argb(45, 255, 255, 255)
+                strokePaint.strokeWidth = (d.borderDp * 0.85f).coerceAtLeast(0.8f) * dp
+                strokePaint.color = if (p.isLight) Color.argb(48, 15, 23, 42) else Color.argb(58, 255, 255, 255)
                 canvas.drawRoundRect(rect, cr, cr, strokePaint)
             }
         }
 
-        // Top Header Bar
+        // Top Header Bar (reflects centered Hi-Fi / Zen, compact, terminal [ AUDIO HUB _ ], or standard left)
         val topY = pad
-        textPaint.color = p.text
-        textPaint.textSize = 12.5f * dp
-        canvas.drawText("Audio Hub", pad + 4f * dp, topY + 14f * dp, textPaint)
+        textPaint.color = if (d.headerStyle == "terminal") p.accent else p.text
+        textPaint.textSize = (if (d.headerStyle == "compact") 11.5f else 12.5f) * dp
+        textPaint.typeface = Typeface.create(if (d.useMonoFont) Typeface.MONOSPACE else Typeface.SANS_SERIF, Typeface.BOLD)
+        val headerTitle = if (d.headerStyle == "terminal") "AUDIO_HUB _" else "Audio Hub"
+        val titleX = if (d.headerStyle == "centered") w * 0.36f else pad + 4f * dp
+        canvas.drawText(headerTitle, titleX, topY + 14f * dp, textPaint)
 
         // LIVE pill badge
         val pillW = 46f * dp
-        drawSurface(w - pad - pillW, topY, w - pad, topY + 20f * dp, 10f * dp, isGlassChrome = true)
+        drawSurface(w - pad - pillW, topY, w - pad, topY + 20f * dp, if (d.useMonoFont) 3f * dp else 10f * dp, isGlassChrome = true)
         textPaint.color = p.secondary
         textPaint.textSize = 8.5f * dp
         canvas.drawText("LIVE", w - pad - pillW + 13f * dp, topY + 13.5f * dp, textPaint)
 
-        // If design uses top pill nav (Bento / Neo-Cyber), draw top glass pill nav bar
+        // If design puts nav at TOP (Bento / Obsidian / Neo-Cyber), draw top nav bar
         var contentTop = topY + 28f * dp
         if (!d.bottomDock) {
             val navH = 26f * dp
-            drawSurface(pad, contentTop, w - pad, contentTop + navH, 13f * dp, isGlassChrome = true)
+            val barPad = if (d.navMode == "top-inline") 4f * dp else pad
+            drawSurface(barPad, contentTop, w - barPad, contentTop + navH, if (d.useMonoFont) 3f * dp else 13f * dp, isGlassChrome = true)
             val tabs = arrayOf("Audio", "Mixer", "Media", "Deck", "Set")
-            val step = (w - pad * 2f) / tabs.size
+            val step = (w - barPad * 2f) / tabs.size
             for (i in tabs.indices) {
-                val tx = pad + i * step
+                val tx = barPad + i * step
                 if (i == 2) {
                     fillPaint.color = p.accent
                     rect.set(tx + 3f * dp, contentTop + 3f * dp, tx + step - 3f * dp, contentTop + navH - 3f * dp)
-                    canvas.drawRoundRect(rect, 10f * dp, 10f * dp, fillPaint)
+                    canvas.drawRoundRect(rect, if (d.useMonoFont) 2f * dp else 10f * dp, if (d.useMonoFont) 2f * dp else 10f * dp, fillPaint)
                     textPaint.color = p.onAccent
                 } else {
                     textPaint.color = p.muted
@@ -146,43 +156,60 @@ class DesignPreviewView @JvmOverloads constructor(
             contentTop += navH + 8f * dp
         }
 
-        val bottomDockH = if (d.bottomDock) 32f * dp else 0f
+        val isFlushDock = d.navMode == "bottom-flush"
+        val bottomDockH = if (d.bottomDock) (if (isFlushDock) 28f else 32f) * dp else 0f
         val miniH = if (d.showMiniPlayer) 26f * dp else 0f
-        val cardBottom = h - pad - bottomDockH - (if (d.bottomDock) 6f * dp else 0f) - miniH - (if (d.showMiniPlayer) 6f * dp else 0f)
+        val cardBottom = h - (if (isFlushDock) 4f * dp else pad) - bottomDockH - (if (d.bottomDock) 6f * dp else 0f) - miniH - (if (d.showMiniPlayer) 6f * dp else 0f)
 
-        // Main Center Preview Area — reflects the design's signature layout!
-        if (d.id == "bento-deck") {
-            // 2-column Bento quick-toggle cards + Media strip
+        // Main Center Preview Area — reflects the design's REAL grid structure (2-col Grid vs Console Strip vs Editorial Card)!
+        if (d.contentGrid) {
+            // 2-column Bento / Studio Hardware / Neo-Cyber split cards + Media strip
             val mid = w / 2f
             val row1H = ((cardBottom - contentTop) * 0.42f).coerceAtLeast(36f * dp)
             drawSurface(pad, contentTop, mid - 4f * dp, contentTop + row1H, cardR, false)
             textPaint.color = p.text; textPaint.textSize = 9.5f * dp
-            canvas.drawText("Phone -> PC", pad + 10f * dp, contentTop + 16f * dp, textPaint)
+            canvas.drawText("Phone > PC", pad + 10f * dp, contentTop + 16f * dp, textPaint)
             fillPaint.color = p.accent
             rect.set(pad + 10f * dp, contentTop + row1H - 16f * dp, mid - 18f * dp, contentTop + row1H - 7f * dp)
-            canvas.drawRoundRect(rect, 4.5f * dp, 4.5f * dp, fillPaint)
+            canvas.drawRoundRect(rect, 3f * dp, 3f * dp, fillPaint)
 
             drawSurface(mid + 4f * dp, contentTop, w - pad, contentTop + row1H, cardR, false)
             textPaint.color = p.text
-            canvas.drawText("PC -> Phone", mid + 14f * dp, contentTop + 16f * dp, textPaint)
+            canvas.drawText("Mic > PC", mid + 14f * dp, contentTop + 16f * dp, textPaint)
             fillPaint.color = p.surface2
             rect.set(mid + 14f * dp, contentTop + row1H - 16f * dp, w - pad - 14f * dp, contentTop + row1H - 7f * dp)
-            canvas.drawRoundRect(rect, 4.5f * dp, 4.5f * dp, fillPaint)
+            canvas.drawRoundRect(rect, 3f * dp, 3f * dp, fillPaint)
 
             val mTop = contentTop + row1H + 7f * dp
-            drawSurface(pad, mTop, w - pad, cardBottom, cardR, isGlassChrome = true)
+            drawSurface(pad, mTop, w - pad, cardBottom, cardR, isGlassChrome = d.id != "studio-hardware")
             drawMiniMediaInside(canvas, pad + 10f * dp, mTop + 8f * dp, w - pad * 2f - 20f * dp, cardBottom - mTop - 16f * dp, ui, dp)
+        } else if (d.powerStrip) {
+            // Pro Console / Midnight Acoustic: Top Media card + 4-column Console Control Strip!
+            val stripH = 26f * dp
+            val heroBot = cardBottom - stripH - 7f * dp
+            drawSurface(pad, contentTop, w - pad, heroBot, cardR, isGlassChrome = true)
+            drawMiniMediaInside(canvas, pad + 12f * dp, contentTop + 8f * dp, w - pad * 2f - 24f * dp, heroBot - contentTop - 16f * dp, ui, dp)
+
+            val stripGap = 6f * dp
+            val sw = (w - pad * 2f - stripGap * 3f) / 4f
+            for (k in 0..3) {
+                val sx = pad + k * (sw + stripGap)
+                drawSurface(sx, heroBot + 7f * dp, sx + sw, cardBottom, 6f * dp, false)
+                fillPaint.color = if (k == 0) p.accent else p.surface2
+                rect.set(sx + 6f * dp, heroBot + 15f * dp, sx + sw - 6f * dp, cardBottom - 7f * dp)
+                canvas.drawRoundRect(rect, 3f * dp, 3f * dp, fillPaint)
+            }
         } else {
-            // Hero Media Card (with Frosted Glass Hero on Liquid Studio / Pro Console / Obsidian!)
-            val isHeroGlass = d.id in listOf("liquid-studio", "pro-console", "obsidian-glass")
-            drawSurface(pad, contentTop, w - pad, cardBottom, cardR, isGlassChrome = isHeroGlass)
-            drawMiniMediaInside(canvas, pad + 12f * dp, contentTop + 10f * dp, w - pad * 2f - 24f * dp, cardBottom - contentTop - 20f * dp, ui, dp)
+            // Liquid Glass Studio / Zen Spatial: Airy single-column Editorial / Glass Hero Card
+            val cPad = if (d.headerStyle == "centered") pad + 6f * dp else pad
+            drawSurface(cPad, contentTop, w - cPad, cardBottom, cardR, isGlassChrome = true)
+            drawMiniMediaInside(canvas, cPad + 12f * dp, contentTop + 10f * dp, w - cPad * 2f - 24f * dp, cardBottom - contentTop - 20f * dp, ui, dp)
         }
 
         // Sticky Liquid Glass Mini-Player Pill
         if (d.showMiniPlayer) {
             val my = cardBottom + 6f * dp
-            drawSurface(pad + 4f * dp, my, w - pad - 4f * dp, my + miniH, 13f * dp, isGlassChrome = true)
+            drawSurface(pad + 4f * dp, my, w - pad - 4f * dp, my + miniH, if (d.useMonoFont) 4f * dp else 13f * dp, isGlassChrome = true)
             fillPaint.color = p.accent
             canvas.drawCircle(pad + 16f * dp, my + miniH / 2f, 4f * dp, fillPaint)
             subTextPaint.color = p.text; subTextPaint.textSize = 9f * dp
@@ -194,24 +221,27 @@ class DesignPreviewView @JvmOverloads constructor(
             canvas.drawText("Watch", w - pad - 46f * dp, my + 16f * dp, textPaint)
         }
 
-        // Floating Liquid Glass Capsule Bottom Dock
+        // Bottom Dock (Floating Capsule vs Flush Hardware/Console Bar)
         if (d.bottomDock) {
-            val dy = h - pad - bottomDockH
-            drawSurface(pad, dy, w - pad, dy + bottomDockH, 16f * dp, isGlassChrome = true)
+            val dy = h - (if (isFlushDock) 4f * dp else pad) - bottomDockH
+            val dockL = if (isFlushDock) 4f * dp else pad
+            val dockR = if (isFlushDock) w - 4f * dp else w - pad
+            val dockCr = if (isFlushDock) 6f * dp else 16f * dp
+            drawSurface(dockL, dy, dockR, dy + bottomDockH, dockCr, isGlassChrome = !isFlushDock)
             val tabs = arrayOf("Audio", "Mixer", "Media", "Deck", "Set")
-            val step = (w - pad * 2f) / tabs.size
+            val step = (dockR - dockL) / tabs.size
             for (i in tabs.indices) {
-                val tx = pad + i * step
+                val tx = dockL + i * step
                 if (i == 2) {
                     fillPaint.color = p.accent
                     rect.set(tx + 4f * dp, dy + 4f * dp, tx + step - 4f * dp, dy + bottomDockH - 4f * dp)
-                    canvas.drawRoundRect(rect, 12f * dp, 12f * dp, fillPaint)
+                    canvas.drawRoundRect(rect, dockCr * 0.75f, dockCr * 0.75f, fillPaint)
                     textPaint.color = p.onAccent
                 } else {
                     textPaint.color = p.muted
                 }
                 textPaint.textSize = 8.5f * dp
-                canvas.drawText(tabs[i], tx + 11f * dp, dy + 19.5f * dp, textPaint)
+                canvas.drawText(tabs[i], tx + 11f * dp, dy + bottomDockH * 0.62f, textPaint)
             }
         }
 

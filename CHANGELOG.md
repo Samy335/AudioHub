@@ -2,6 +2,18 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.2.1] - 2026-12-14
+
+### Changed
+- **True Structural Layouts Across All 8 Design Architectures (Windows & Android)**:
+  - **Windows** (`ThemeService.cs`, `MainWindow.xaml`, `MainWindow.xaml.cs`, `DesignPreviewControl.cs`): Each design now switches real navigation dock placement (**Left Rail**, **Wide Split Sidebar**, **Right Hardware Rail**, **Top Floating Pill**, **Full-Bleed Top Bar**, **Bottom Console Dock**, **Bottom Cyber HUD**) and dynamically rearranges workspace cards across **Single Stack**, **2-Column Bento / Hardware / Cyber Grids**, **3-Column Studio Rack**, and **Asymmetric 60/40 Split**.
+  - **Android** (`RetroTheme.kt`, `MainActivity.kt`, `DesignPreviewView.kt`, `activity_main.xml`, `tab_power.xml`): Each design switches navigation dock modes (**Floating Capsule**, **Flush Edge-to-Edge Dock**, **Top Pill**, **Top Full-Glass**, **Top Neon Terminal**), **2-Column Audio Tiles** (`PHONE > PC` + `MIC > PC`), **4-Across Power Console Strip** vs **2×2 Grid**, header alignment/typography styles, and per-design card padding & border density.
+
+### Fixed
+- **Bluetooth A2DP Sink Reconnect & Stability (`BluetoothReceiver.cs`, `MainWindow.xaml.cs`, `MainWindow.xaml`)**:
+  - Kept started `AudioPlaybackConnection` instances alive on remote disconnect (`StateChanged -> Closed`) and reused them on reconnect (`OpenAsync()`) instead of disposing & recreating them in the same process—fixing the immediate disconnect error when reconnecting a phone/tablet without restarting `AudioHub.exe`.
+  - Added 12s/15s WinRT timeouts on `StartAsync`/`OpenAsync`, `_busyIds` re-entrancy protection, `GetAdapterWarningAsync()` radio-off diagnostics, `AudioSessionControl` COM disposal, preserved device selection on refresh, and a 1-click **Windows BT Settings** button.
+
 ## [2.2.0] - 2026-12-03
 
 ### Added

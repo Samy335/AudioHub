@@ -47,11 +47,19 @@
                 android:layout_marginTop="6dp"
                 android:text="LOCK, SLEEP, RESTART, OR SHUT DOWN YOUR PC. SLEEP, RESTART &amp; SHUTDOWN ALWAYS ASK FIRST." />
 
-            <!-- Row 1: Lock + Sleep -->
+            <!-- Dynamic Power Grid Container (switches between 2x2 grid vs 4-button DAW Console Strip!) -->
             <LinearLayout
+                android:id="@+id/powerGridContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
+                android:orientation="vertical">
+
+            <!-- Row 1: Lock + Sleep -->
+            <LinearLayout
+                android:id="@+id/powerRow1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
                 <Button
@@ -78,6 +86,7 @@
 
             <!-- Row 2: Restart + Shutdown -->
             <LinearLayout
+                android:id="@+id/powerRow2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
@@ -105,6 +114,7 @@
                     android:minWidth="0dp"
                     android:text="[ SHUTDOWN ]"
                     android:textColor="@color/red" />
+            </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

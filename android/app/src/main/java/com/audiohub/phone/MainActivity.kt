@@ -102,6 +102,8 @@ class MainActivity : Activity() {
 
     private lateinit var rootContainer: View
     private var mainColumn: LinearLayout? = null
+    private var headerRow: LinearLayout? = null
+    private var headerTitleGroup: LinearLayout? = null
     private var tabBarContainer: View? = null
     private var bottomDockHost: android.widget.FrameLayout? = null
     private var miniPlayerPill: View? = null
@@ -112,6 +114,15 @@ class MainActivity : Activity() {
     private lateinit var appTitle: TextView
     private lateinit var appSubtitle: TextView
     private lateinit var headerDivider: View
+    private var audioPairRow: LinearLayout? = null
+    private var audioCardSys: LinearLayout? = null
+    private var audioCardMic: LinearLayout? = null
+    private var audioSysHeading: TextView? = null
+    private var audioSysDesc: TextView? = null
+    private var audioMicHeading: TextView? = null
+    private var audioMicDesc: TextView? = null
+    private var powerRow1: LinearLayout? = null
+    private var powerRow2: LinearLayout? = null
     private lateinit var hostInput: EditText
     private lateinit var findButton: Button
     private lateinit var hintText: TextView
@@ -270,6 +281,8 @@ class MainActivity : Activity() {
 
         rootContainer = findViewById(R.id.rootContainer)
         mainColumn = findViewById(R.id.mainColumn)
+        headerRow = findViewById(R.id.headerRow)
+        headerTitleGroup = findViewById(R.id.headerTitleGroup)
         tabBarContainer = findViewById(R.id.tabBarContainer)
         bottomDockHost = findViewById(R.id.bottomDockHost)
         miniPlayerPill = findViewById(R.id.miniPlayerPill)
@@ -279,6 +292,15 @@ class MainActivity : Activity() {
         appTitle = findViewById(R.id.appTitle)
         appSubtitle = findViewById(R.id.appSubtitle)
         headerDivider = findViewById(R.id.headerDivider)
+        audioPairRow = findViewById(R.id.audioPairRow)
+        audioCardSys = findViewById(R.id.audioCardSys)
+        audioCardMic = findViewById(R.id.audioCardMic)
+        audioSysHeading = findViewById(R.id.audioSysHeading)
+        audioSysDesc = findViewById(R.id.audioSysDesc)
+        audioMicHeading = findViewById(R.id.audioMicHeading)
+        audioMicDesc = findViewById(R.id.audioMicDesc)
+        powerRow1 = findViewById(R.id.powerRow1)
+        powerRow2 = findViewById(R.id.powerRow2)
         hostInput = findViewById(R.id.hostInput)
         findButton = findViewById(R.id.findButton)
         hintText = findViewById(R.id.hintText)
@@ -1968,18 +1990,11 @@ class MainActivity : Activity() {
                 textSize = 12f
                 setTextColor(if (isStaged) defPal.accent else defPal.text)
             }
-            val layoutBadge = when {
-                design.id == "bento-deck" -> "Top Glass Pill · Bento"
-                design.id == "studio-hardware" -> "Matte Hardware Dock"
-                design.id == "obsidian-glass" -> "Full Liquid Glass Dock"
-                !design.bottomDock -> "Top Glass Pill Bar"
-                else -> "Floating Glass Dock"
-            }
             val subTv = TextView(this).apply {
-                text = layoutBadge
-                typeface = face
-                textSize = 10f
-                setTextColor(defPal.muted)
+                text = design.layoutTag
+                typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
+                textSize = 9.5f
+                setTextColor(if (isStaged) defPal.accent else defPal.muted)
             }
             val dotsRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -2305,7 +2320,7 @@ class MainActivity : Activity() {
             window.decorView.systemUiVisibility = flags
         }
 
-        // Dynamic Layout Switching: Floating Bottom Liquid Glass Capsule Dock vs Sleek Top Glass Pill Bar!
+        // Dynamic Layout Switching across all 8 architectures: Nav position + Header + Grids + Power Strip
         val col = mainColumn
         val bar = tabBarContainer
         val dock = bottomDockHost
@@ -2319,6 +2334,16 @@ class MainActivity : Activity() {
                     )
                     dock.addView(bar, lp)
                 }
+                val isFlush = d.navMode == "bottom-flush"
+                val dlp = dock.layoutParams as? LinearLayout.LayoutParams
+                if (dlp != null) {
+                    dlp.bottomMargin = if (isFlush) 0 else (8 * dp).roundToInt()
+                    dock.layoutParams = dlp
+                }
+                val sidePad = if (isFlush) (4 * dp).roundToInt() else (14 * dp).roundToInt()
+                val topPad = col.paddingTop
+                val botPad = if (isFlush) (2 * dp).roundToInt() else (8 * dp).roundToInt()
+                col.setPadding(sidePad, topPad, sidePad, botPad)
                 dock.visibility = View.VISIBLE
             } else {
                 if (bar.parent !== col) {
@@ -2329,6 +2354,8 @@ class MainActivity : Activity() {
                     ).apply { bottomMargin = (10 * dp).roundToInt() }
                     col.addView(bar, 2.coerceAtMost(col.childCount), lp)
                 }
+                val sidePad = if (d.navMode == "top-inline") (12 * dp).roundToInt() else (14 * dp).roundToInt()
+                col.setPadding(sidePad, col.paddingTop, sidePad, (8 * dp).roundToInt())
                 dock.visibility = View.GONE
             }
         }
@@ -2336,13 +2363,12 @@ class MainActivity : Activity() {
         appTitle.typeface = android.graphics.Typeface.create(face, android.graphics.Typeface.BOLD)
         appTitle.setTextColor(p.text)
         cursor.setTextColor(p.accent)
-        cursor.visibility = if (d.useMonoFont) View.VISIBLE else View.GONE
         appSubtitle.typeface = face
         appSubtitle.setTextColor(p.muted)
-        appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name} · V2.2"
         headerDivider.setBackgroundColor(RetroTheme.withAlpha(p.accent, if (p.isLight) 65 else 85))
 
         RetroTheme.applyToTree(rootContainer, uiAppearance, dp)
+        applyAndroidStructuralLayout(d, p, dp)
         settingsSummary.setBackgroundColor(p.surface2)
         settingsSummary.setTextColor(p.accent)
         renderDesignStudio()
@@ -2360,6 +2386,145 @@ class MainActivity : Activity() {
         lastDiscordMembersKey = ""
         if (tab == TAB_DECK) renderDeck()
         if (tab == TAB_DISCORD) renderDiscord()
+    }
+
+    private fun applyAndroidStructuralLayout(d: DesignPreset, p: RetroPalette, dp: Float) {
+        // 1. Header alignment, typography scale & terminal cursor
+        val hRow = headerRow
+        val hGroup = headerTitleGroup
+        when (d.headerStyle) {
+            "centered" -> {
+                hRow?.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                hGroup?.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                appTitle.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                appSubtitle.gravity = android.view.Gravity.CENTER_HORIZONTAL
+                appTitle.text = "AUDIO HUB"
+                appTitle.textSize = 27f
+                cursor.visibility = View.GONE
+                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · ${d.layoutTag.uppercase()}"
+            }
+            "compact" -> {
+                hRow?.gravity = android.view.Gravity.START
+                hGroup?.gravity = android.view.Gravity.START
+                appTitle.gravity = android.view.Gravity.START
+                appSubtitle.gravity = android.view.Gravity.START
+                appTitle.text = "AUDIO HUB"
+                appTitle.textSize = 20f
+                cursor.visibility = View.GONE
+                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · V2.2"
+            }
+            "terminal" -> {
+                hRow?.gravity = android.view.Gravity.START
+                hGroup?.gravity = android.view.Gravity.START
+                appTitle.gravity = android.view.Gravity.START
+                appSubtitle.gravity = android.view.Gravity.START
+                appTitle.text = "[ AUDIO HUB ]"
+                appTitle.textSize = 24f
+                cursor.visibility = View.VISIBLE
+                appSubtitle.text = if (store.customCallsign.isNotEmpty()) "// ${store.customCallsign.uppercase()}" else "// ${d.name.uppercase()} · SYS_ONLINE"
+            }
+            else -> {
+                hRow?.gravity = android.view.Gravity.START
+                hGroup?.gravity = android.view.Gravity.START
+                appTitle.gravity = android.view.Gravity.START
+                appSubtitle.gravity = android.view.Gravity.START
+                appTitle.text = "AUDIO HUB"
+                appTitle.textSize = 25f
+                cursor.visibility = View.GONE
+                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · V2.2"
+            }
+        }
+        (hRow?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            lp.topMargin = if (d.headerStyle == "compact") (4 * dp).roundToInt() else (12 * dp).roundToInt()
+            hRow.layoutParams = lp
+        }
+
+        // 2. Audio Tab: 2-Column Bento/Hardware tiles vs Full-width Stack
+        val pairRow = audioPairRow
+        val cSys = audioCardSys
+        val cMic = audioCardMic
+        if (pairRow != null && cSys != null && cMic != null) {
+            if (d.contentGrid) {
+                pairRow.orientation = LinearLayout.HORIZONTAL
+                cSys.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    rightMargin = (7 * dp).roundToInt()
+                }
+                cMic.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                val pad = (11 * dp).roundToInt()
+                cSys.setPadding(pad, pad, pad, pad)
+                cMic.setPadding(pad, pad, pad, pad)
+                audioSysHeading?.text = "PHONE > PC"
+                audioMicHeading?.text = "MIC > PC"
+                audioSysDesc?.visibility = View.GONE
+                audioMicDesc?.visibility = View.GONE
+            } else {
+                pairRow.orientation = LinearLayout.VERTICAL
+                val gap = (d.panelGapDp * dp).roundToInt()
+                val pad = (d.cardPadDp * dp).roundToInt()
+                cSys.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = gap }
+                cMic.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                cSys.setPadding(pad, pad, pad, pad)
+                cMic.setPadding(pad, pad, pad, pad)
+                audioSysHeading?.text = "[2] PHONE > PC"
+                audioMicHeading?.text = "[3] PHONE MIC > PC"
+                audioSysDesc?.visibility = View.VISIBLE
+                audioMicDesc?.visibility = View.VISIBLE
+            }
+            (pairRow.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                lp.bottomMargin = (d.panelGapDp * dp).roundToInt()
+                pairRow.layoutParams = lp
+            }
+        }
+
+        // 3. Power Tab: 4-across DAW console strip vs 2x2 grid
+        val r1 = powerRow1
+        val r2 = powerRow2
+        if (r1 != null && r2 != null) {
+            val allPowerBtns = listOf(powerLockBtn, powerSleepBtn, powerRestartBtn, powerShutdownBtn)
+            allPowerBtns.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+            if (d.powerStrip) {
+                val h = (52 * dp).roundToInt()
+                val gap = (5 * dp).roundToInt()
+                val padH = (3 * dp).roundToInt()
+                allPowerBtns.forEachIndexed { idx, btn ->
+                    btn.textSize = 10f
+                    btn.setPadding(padH, 0, padH, 0)
+                    r1.addView(btn, LinearLayout.LayoutParams(0, h, 1f).apply {
+                        if (idx < allPowerBtns.lastIndex) rightMargin = gap
+                    })
+                }
+                r2.visibility = View.GONE
+            } else {
+                val h = (58 * dp).roundToInt()
+                val gap = (8 * dp).roundToInt()
+                val padH = (12 * dp).roundToInt()
+                allPowerBtns.forEach {
+                    it.textSize = 13f
+                    it.setPadding(padH, 0, padH, 0)
+                }
+                r1.addView(powerLockBtn, LinearLayout.LayoutParams(0, h, 1f).apply { rightMargin = gap })
+                r1.addView(powerSleepBtn, LinearLayout.LayoutParams(0, h, 1f))
+                r2.addView(powerRestartBtn, LinearLayout.LayoutParams(0, h, 1f).apply { rightMargin = gap })
+                r2.addView(powerShutdownBtn, LinearLayout.LayoutParams(0, h, 1f))
+                r2.visibility = View.VISIBLE
+            }
+        }
+
+        // Subtle matte accent divider thickness by hardware/minimal architecture
+        (headerDivider.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+            lp.height = when (d.id) {
+                "neo-cyber", "studio-hardware" -> (2 * dp).roundToInt().coerceAtLeast(2)
+                else -> (1 * dp).roundToInt().coerceAtLeast(1)
+            }
+            headerDivider.layoutParams = lp
+        }
+        headerDivider.setBackgroundColor(RetroTheme.withAlpha(p.accent, if (d.id == "neo-cyber") 210 else if (p.isLight) 65 else 90))
     }
 
     private fun applyTabVisibility() {

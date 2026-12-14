@@ -25,9 +25,13 @@ public sealed record WindowsDesignPreset(
     string Id,
     string Name,
     string Subtitle,
-    string NavMode,           // "rail", "top-pill", "console", "split"
+    string LayoutTag,
+    string NavMode,           // "left-rail", "top-pill", "bottom-dock", "wide-split", "right-rail", "top-bleed", "editorial", "bottom-cyber"
+    string GridMode,          // "stack", "bento-2col", "rack-3col", "split-pane", "matte-2col", "glass-2col", "hifi-deck", "cyber-2col"
     double CardRadius,
     double ButtonRadius,
+    double BorderThickness,
+    Thickness CardPadding,
     string DefaultGlass,      // "accent", "full", "matte"
     string DefaultPaletteId,
     string[] SignaturePalettes,
@@ -35,7 +39,7 @@ public sealed record WindowsDesignPreset(
 
 /// <summary>
 /// Full modern Design System for Audio Hub Windows:
-/// 8 selectable design architectures, 14 curated dark &amp; light color palettes,
+/// 8 distinct structural layout architectures, 14 curated dark &amp; light color palettes,
 /// and 3 Liquid Glass material presets ("accent" Here &amp; There, "full", "matte").
 /// </summary>
 public static class ThemeService
@@ -65,52 +69,60 @@ public static class ThemeService
     {
         new WindowsDesignPreset(
             "liquid-studio", "Liquid Glass Studio",
-            "Floating glass sidebar pill-rail, refractive cards & specular rims",
-            "rail", 16, 12, "accent", "glacier",
+            "Floating left glass sidebar rail, spacious single-column flow & specular rims",
+            "Left Rail · Airy Stack",
+            "left-rail", "stack", 16, 12, 1.3, new Thickness(22, 20, 22, 20), "accent", "glacier",
             new[] { "glacier", "aurora", "amethyst", "porcelain" }),
 
         new WindowsDesignPreset(
             "bento-deck", "Bento Command Deck",
-            "Full-width top segmented glass bar & crisp modular Bento cards",
-            "top-pill", 14, 10, "accent", "aurora",
+            "Top floating pill navigation with compact 2-column Bento dashboard cards",
+            "Top Bar · 2-Col Bento",
+            "top-pill", "bento-2col", 14, 10, 1.1, new Thickness(16, 14, 16, 14), "accent", "aurora",
             new[] { "aurora", "cobalt", "emerald", "porcelain" }),
 
         new WindowsDesignPreset(
             "pro-console", "Pro Mixer Console",
-            "DAW / GoXLR-inspired studio console with glass transport bar",
-            "console", 12, 10, "accent", "rose",
+            "Bottom transport dock with 3-column hardware DAW rack strips side-by-side",
+            "Bottom Dock · 3-Col Rack",
+            "bottom-dock", "rack-3col", 10, 8, 1.4, new Thickness(15, 14, 15, 14), "accent", "rose",
             new[] { "rose", "crimson", "vermilion", "oled-ti" }),
 
         new WindowsDesignPreset(
             "zen-split", "Zen Spatial Split",
-            "Airy minimalist dual-pane layout with crystal thin-rim glass pills",
-            "split", 16, 14, "accent", "champagne",
+            "Wide editorial left pane with asymmetric 60/40 dual-column workspace",
+            "Wide Split · 60/40 Panes",
+            "wide-split", "split-pane", 18, 16, 0.9, new Thickness(24, 20, 24, 20), "accent", "champagne",
             new[] { "champagne", "alabaster", "oled-ti", "glacier" }),
 
         new WindowsDesignPreset(
             "studio-hardware", "Studio Hardware",
-            "Precision matte tactile audio hardware (Braun / TE aesthetic)",
-            "rail", 10, 8, "matte", "vermilion",
+            "Right-hand hardware control rail with crisp matte Braun / TE 2-col grid",
+            "Right Rail · Matte Grid",
+            "right-rail", "matte-2col", 6, 4, 1.8, new Thickness(16, 14, 16, 14), "matte", "vermilion",
             new[] { "vermilion", "oled-ti", "alabaster", "champagne" }),
 
         new WindowsDesignPreset(
             "obsidian-glass", "Obsidian Glass",
-            "Modern Windows 11 Fluent dark layers with soft specular borders",
-            "rail", 14, 11, "full", "cobalt",
+            "Full-bleed top glass header + translucent 2-column Full Glass cards",
+            "Top Header · Full Glass",
+            "top-bleed", "glass-2col", 15, 12, 1.3, new Thickness(18, 16, 18, 16), "full", "cobalt",
             new[] { "cobalt", "glacier", "amethyst", "porcelain" }),
 
         new WindowsDesignPreset(
             "midnight-acoustic", "Midnight Acoustic",
-            "Warm Hi-Fi DAC & mastering desk with brushed gold & charcoal",
-            "rail", 12, 10, "accent", "champagne",
+            "Compact left editorial rail + Hi-Fi mastering hero deck & 2-col modules",
+            "Compact Rail · Hi-Fi Deck",
+            "editorial", "hifi-deck", 12, 10, 0.9, new Thickness(20, 18, 20, 18), "accent", "champagne",
             new[] { "champagne", "emerald", "rose", "alabaster" }),
 
         new WindowsDesignPreset(
             "neo-cyber", "Neo-Cyber Modern",
-            "Modernized Audio Hub dark neon with sleek cards & glowing accents",
-            "top-pill", 12, 9, "accent", "matrix",
+            "Bottom cyber terminal dock, monospace Consolas typography & glowing sharp grid",
+            "Bottom Cyber · Mono HUD",
+            "bottom-cyber", "cyber-2col", 3, 2, 1.8, new Thickness(16, 14, 16, 14), "accent", "matrix",
             new[] { "matrix", "vapor", "aurora", "crimson" },
-            UseMonoFont: false)
+            UseMonoFont: true)
     };
 
     public static WindowsDesignPreset GetDesign(string? id) =>
@@ -118,7 +130,6 @@ public static class ThemeService
 
     public static WindowsTheme GetTheme(string? id)
     {
-        // Map older legacy theme IDs cleanly onto our modern palette library
         string mapped = (id ?? "").ToLowerInvariant() switch
         {
             "amber" => "champagne",
@@ -158,11 +169,9 @@ public static class ThemeService
         Color muted = ParseColor(t.Muted);
         Color ledOff = effectiveOled ? ParseColor("#171C24") : ParseColor(t.LedOff);
 
-        // Compute optimal foreground on primary Accent buttons (WCAG AA/AAA)
         double lum = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) / 255.0;
         Color onAccent = lum > 0.56 ? ParseColor("#090C10") : Colors.White;
 
-        // Mutate core SolidColorBrushes in place so existing bindings update instantaneously
         SetBrush(res, "BgBrush", bg);
         SetBrush(res, "PanelBrush", panel);
         SetBrush(res, "Surface2Brush", surf2);
@@ -177,7 +186,7 @@ public static class ThemeService
         SetBrush(res, "BlackBrush", onAccent);
         SetBrush(res, "InputBgBrush", t.IsLight ? ParseColor("#F8FAFC") : Color.FromArgb(220, bg.R, bg.G, bg.B));
 
-        // ---- Ambient Window Backdrop (subtle Liquid Glass aura vs clean matte/OLED) ----
+        // Ambient Window Backdrop
         if (glass == "matte" || effectiveOled)
         {
             res["WindowBgBrush"] = new SolidColorBrush(bg);
@@ -196,7 +205,7 @@ public static class ThemeService
             res["WindowBgBrush"] = aura;
         }
 
-        // ---- Panel Surface Brush (Full Liquid Glass vs Crisp Elevated Surface) ----
+        // Panel Surface Brush
         if (glass == "full")
         {
             var gPanel = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
@@ -217,12 +226,20 @@ public static class ThemeService
             res["PanelSurfaceBrush"] = new SolidColorBrush(panel);
         }
 
-        // ---- Liquid Glass Chrome Brush (for floating Sidebar Rail / Top Nav Pill / Hero Badges) ----
-        if (glass == "matte")
+        // Liquid Glass Chrome & Borders (also respects Neo-Cyber neon rims & Studio Hardware thick matte rims)
+        if (d.Id == "neo-cyber")
         {
+            var neonRim = new SolidColorBrush(Color.FromArgb(200, accent.R, accent.G, accent.B));
+            res["GlassChromeBrush"] = new SolidColorBrush(Color.FromArgb(236, panel.R, panel.G, panel.B));
+            res["GlassBorderBrush"] = neonRim;
+            res["PanelBorderBrush"] = new SolidColorBrush(Color.FromArgb(135, accent.R, accent.G, accent.B));
+        }
+        else if (glass == "matte")
+        {
+            var matteRim = new SolidColorBrush(t.IsLight ? Color.FromArgb(65, 15, 23, 42) : Color.FromArgb(80, 255, 255, 255));
             res["GlassChromeBrush"] = new SolidColorBrush(panel);
-            res["GlassBorderBrush"] = new SolidColorBrush(t.IsLight ? Color.FromArgb(42, 15, 23, 42) : Color.FromArgb(55, 255, 255, 255));
-            res["PanelBorderBrush"] = new SolidColorBrush(t.IsLight ? Color.FromArgb(36, 15, 23, 42) : Color.FromArgb(46, 255, 255, 255));
+            res["GlassBorderBrush"] = matteRim;
+            res["PanelBorderBrush"] = matteRim;
         }
         else
         {
@@ -239,7 +256,6 @@ public static class ThemeService
             }
             res["GlassChromeBrush"] = chrome;
 
-            // Diagonal specular Liquid Glass rim border!
             var specRim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
             specRim.GradientStops.Add(new GradientStop(t.IsLight ? Color.FromArgb(190, 255, 255, 255) : Color.FromArgb(135, 255, 255, 255), 0.0));
             specRim.GradientStops.Add(new GradientStop(Color.FromArgb(95, accent.R, accent.G, accent.B), 0.45));
@@ -251,13 +267,14 @@ public static class ThemeService
                 : new SolidColorBrush(t.IsLight ? Color.FromArgb(38, 15, 23, 42) : Color.FromArgb(52, 255, 255, 255));
         }
 
-        // Dynamic geometry & typography tokens
+        // Dynamic geometry, border thickness, padding & typography tokens
         res["CardCornerRadius"] = new CornerRadius(d.CardRadius);
         res["BtnCornerRadius"] = new CornerRadius(d.ButtonRadius);
-        res["PillCornerRadius"] = new CornerRadius(Math.Max(d.ButtonRadius, 14));
+        res["PillCornerRadius"] = new CornerRadius(d.UseMonoFont ? 3 : Math.Max(d.ButtonRadius, 14));
+        res["PanelBorderThickness"] = new Thickness(d.BorderThickness);
+        res["PanelPadding"] = d.CardPadding;
         res["UiFontFamily"] = new FontFamily(d.UseMonoFont ? "Consolas" : "Segoe UI Variable Display, Segoe UI");
 
-        // Soft accent pill tint for active sidebar / nav items
         res["AccentSoftBrush"] = new SolidColorBrush(Color.FromArgb(t.IsLight ? (byte)36 : (byte)44, accent.R, accent.G, accent.B));
         res["SoftShadowColor"] = t.IsLight ? Color.FromArgb(36, 15, 23, 42) : Color.FromArgb(120, 0, 0, 0);
 
@@ -290,7 +307,6 @@ public static class ThemeService
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
             int dark = darkTitleBar ? 1 : 0;
-            // DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Win10 2004+ / Win11)
             DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
         }
         catch { }

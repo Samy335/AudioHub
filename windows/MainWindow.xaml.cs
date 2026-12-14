@@ -122,7 +122,12 @@ public partial class MainWindow : Window
         _auth.Paired += name => Dispatcher.BeginInvoke(() => PairMessage.Text = $"PAIRED: {name}");
         _auth.Refused += remote => Dispatcher.BeginInvoke(() => PairMessage.Text = $"REFUSED A DEVICE AT {remote}");
         _codeTimer.Tick += (_, _) => UpdatePairing(refreshDevices: false);
-        _cursorTimer.Tick += (_, _) => BlinkCursor.Opacity = BlinkCursor.Opacity > 0.5 ? 0 : 1;
+        _cursorTimer.Tick += (_, _) =>
+        {
+            double op = BlinkCursor.Opacity > 0.5 ? 0 : 1;
+            BlinkCursor.Opacity = op;
+            TopBlinkCursor.Opacity = op;
+        };
         IsVisibleChanged += (_, _) => SyncUiTimers();
 
         DetailListen.Text = "STOPPED";
@@ -280,6 +285,7 @@ public partial class MainWindow : Window
         PageBluetooth.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
         PageWifi.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+        if (idx == 0 && _devices.Count == 0) _ = RefreshDevicesAsync();
     }
 
     private static readonly Brush GreenBrush = (Brush)Application.Current.FindResource("GreenBrush");
@@ -322,10 +328,7 @@ public partial class MainWindow : Window
             });
             stack.Children.Add(new TextBlock
             {
-                Text = d.NavMode == "top-pill" ? "Top Glass Bar · Bento"
-                     : d.NavMode == "console" ? "Studio Console"
-                     : d.NavMode == "split" ? "Dual-Pane Split"
-                     : "Floating Sidebar Rail",
+                Text = d.LayoutTag,
                 Foreground = new SolidColorBrush(ThemeService.ParseColor(defTheme.Muted)),
                 FontSize = 10,
                 Margin = new Thickness(0, 2, 0, 0)
@@ -486,16 +489,191 @@ public partial class MainWindow : Window
         var d = ThemeService.GetDesign(_settings.DesignId);
         ThemeService.Apply(_settings.DesignId, _settings.ThemeId, _settings.GlassMode, _settings.OledBlack, this);
 
-        // Dynamically switch between Left Floating Glass Sidebar Rail vs Full-Width Top Glass Pill Bar!
-        bool useTopBar = d.NavMode is "top-pill" or "console";
-        SidebarPanel.Visibility = useTopBar ? Visibility.Collapsed : Visibility.Visible;
-        SidebarColumn.Width = useTopBar ? new GridLength(0) : new GridLength(d.NavMode == "split" ? 216 : 196);
-        TopBarPanel.Visibility = useTopBar ? Visibility.Visible : Visibility.Collapsed;
+        // 1. Dynamically switch navigation chrome placement across 8 architectures
+        LeftRailCol.Width = new GridLength(0);
+        RightRailCol.Width = new GridLength(0);
+        SidebarPanel.Visibility = Visibility.Collapsed;
+        TopBarPanel.Visibility = Visibility.Collapsed;
+        BlinkCursor.Visibility = d.UseMonoFont ? Visibility.Visible : Visibility.Collapsed;
+        TopBlinkCursor.Visibility = d.UseMonoFont ? Visibility.Visible : Visibility.Collapsed;
+
+        switch (d.NavMode)
+        {
+            case "right-rail":
+                RightRailCol.Width = new GridLength(204);
+                Grid.SetColumn(SidebarPanel, 2);
+                Grid.SetRow(SidebarPanel, 0);
+                Grid.SetRowSpan(SidebarPanel, 3);
+                SidebarPanel.Margin = new Thickness(0, 14, 14, 14);
+                SidebarPanel.CornerRadius = new CornerRadius(d.CardRadius);
+                SidebarPanel.Visibility = Visibility.Visible;
+                break;
+
+            case "top-pill":
+            case "top-bleed":
+                Grid.SetColumn(TopBarPanel, 0);
+                Grid.SetColumnSpan(TopBarPanel, 3);
+                Grid.SetRow(TopBarPanel, 0);
+                TopBarPanel.Margin = d.NavMode == "top-bleed"
+                    ? new Thickness(0, 0, 0, 6)
+                    : new Thickness(18, 14, 18, 6);
+                TopBarPanel.CornerRadius = d.NavMode == "top-bleed"
+                    ? new CornerRadius(0, 0, d.CardRadius, d.CardRadius)
+                    : new CornerRadius(Math.Max(d.CardRadius, 14));
+                TopBarPanel.Visibility = Visibility.Visible;
+                break;
+
+            case "bottom-dock":
+            case "bottom-cyber":
+                Grid.SetColumn(TopBarPanel, 0);
+                Grid.SetColumnSpan(TopBarPanel, 3);
+                Grid.SetRow(TopBarPanel, 2);
+                TopBarPanel.Margin = d.NavMode == "bottom-cyber"
+                    ? new Thickness(12, 4, 12, 10)
+                    : new Thickness(18, 4, 18, 14);
+                TopBarPanel.CornerRadius = new CornerRadius(d.CardRadius);
+                TopBarPanel.Visibility = Visibility.Visible;
+                break;
+
+            default: // "left-rail", "wide-split", "editorial"
+                double railW = d.NavMode == "wide-split" ? 236 : d.NavMode == "editorial" ? 176 : 196;
+                LeftRailCol.Width = new GridLength(railW);
+                Grid.SetColumn(SidebarPanel, 0);
+                Grid.SetRow(SidebarPanel, 0);
+                Grid.SetRowSpan(SidebarPanel, 3);
+                SidebarPanel.Margin = d.NavMode == "wide-split"
+                    ? new Thickness(0)
+                    : new Thickness(14, 14, 0, 14);
+                SidebarPanel.CornerRadius = d.NavMode == "wide-split"
+                    ? new CornerRadius(0)
+                    : new CornerRadius(d.CardRadius);
+                SidebarPanel.Visibility = Visibility.Visible;
+                break;
+        }
         SidebarDesignLabel.Text = d.Name;
 
-        ScanlinesOverlay.Visibility = _settings.ShowScanlines ? Visibility.Visible : Visibility.Collapsed;
+        // 2. Dynamically rearrange workspace cards (Stack vs 2-Col Bento vs 3-Col DAW Rack vs 60/40 Split vs Hi-Fi Deck)
+        ApplyWorkspaceLayout(d);
+
+        ScanlinesOverlay.Visibility = (_settings.ShowScanlines || d.UseMonoFont) ? Visibility.Visible : Visibility.Collapsed;
         LevelBar.InvalidateVisual();
         MicLevelBar.InvalidateVisual();
+    }
+
+    private void ApplyWorkspaceLayout(WindowsDesignPreset d)
+    {
+        static void Place(FrameworkElement el, int col, int row, int colSpan = 1, int rowSpan = 1, Thickness? margin = null)
+        {
+            Grid.SetColumn(el, col);
+            Grid.SetRow(el, row);
+            Grid.SetColumnSpan(el, colSpan);
+            Grid.SetRowSpan(el, rowSpan);
+            el.Margin = margin ?? new Thickness(0, 0, 0, 14);
+        }
+
+        switch (d.GridMode)
+        {
+            case "bento-2col":
+            case "glass-2col":
+            case "cyber-2col":
+            case "matte-2col":
+                WifiCol0.Width = new GridLength(1, GridUnitType.Star);
+                WifiCol1.Width = new GridLength(1, GridUnitType.Star);
+                WifiCol2.Width = new GridLength(0);
+                Place(WifiLinkCard, 0, 0, margin: new Thickness(0, 0, 8, 12));
+                Place(WifiPairCard, 1, 0, margin: new Thickness(8, 0, 0, 12));
+                Place(WifiMicCard, 0, 1, colSpan: 2, margin: new Thickness(0, 0, 0, 12));
+
+                BtCol0.Width = new GridLength(1.2, GridUnitType.Star);
+                BtCol1.Width = new GridLength(0.8, GridUnitType.Star);
+                Place(BtMainCard, 0, 0, margin: new Thickness(0, 0, 8, 12));
+                Place(BtHelperCard, 1, 0, margin: new Thickness(8, 0, 0, 12));
+
+                SettingsCol0.Width = new GridLength(1.15, GridUnitType.Star);
+                SettingsCol1.Width = new GridLength(0.85, GridUnitType.Star);
+                Place(DesignStudioCard, 0, 0, margin: new Thickness(0, 0, 8, 12));
+                Place(SystemSettingsCard, 1, 0, margin: new Thickness(8, 0, 0, 12));
+                break;
+
+            case "rack-3col":
+                // 3-Column DAW Hardware Console Strip Layout!
+                WifiCol0.Width = new GridLength(1.05, GridUnitType.Star);
+                WifiCol1.Width = new GridLength(0.95, GridUnitType.Star);
+                WifiCol2.Width = new GridLength(1.0, GridUnitType.Star);
+                Place(WifiLinkCard, 0, 0, margin: new Thickness(0, 0, 6, 10));
+                Place(WifiPairCard, 1, 0, margin: new Thickness(6, 0, 6, 10));
+                Place(WifiMicCard, 2, 0, margin: new Thickness(6, 0, 0, 10));
+
+                BtCol0.Width = new GridLength(1.25, GridUnitType.Star);
+                BtCol1.Width = new GridLength(0.75, GridUnitType.Star);
+                Place(BtMainCard, 0, 0, margin: new Thickness(0, 0, 8, 10));
+                Place(BtHelperCard, 1, 0, margin: new Thickness(8, 0, 0, 10));
+
+                SettingsCol0.Width = new GridLength(1.1, GridUnitType.Star);
+                SettingsCol1.Width = new GridLength(0.9, GridUnitType.Star);
+                Place(DesignStudioCard, 0, 0, margin: new Thickness(0, 0, 8, 10));
+                Place(SystemSettingsCard, 1, 0, margin: new Thickness(8, 0, 0, 10));
+                break;
+
+            case "split-pane":
+                // Asymmetric 58 / 42 Dual-Pane Split: Primary card spans Left height, Pairing + Mic stacked on Right!
+                WifiCol0.Width = new GridLength(1.35, GridUnitType.Star);
+                WifiCol1.Width = new GridLength(1.0, GridUnitType.Star);
+                WifiCol2.Width = new GridLength(0);
+                Place(WifiLinkCard, 0, 0, rowSpan: 2, margin: new Thickness(0, 0, 10, 14));
+                Place(WifiPairCard, 1, 0, margin: new Thickness(10, 0, 0, 14));
+                Place(WifiMicCard, 1, 1, margin: new Thickness(10, 0, 0, 14));
+
+                BtCol0.Width = new GridLength(1.3, GridUnitType.Star);
+                BtCol1.Width = new GridLength(0.9, GridUnitType.Star);
+                Place(BtMainCard, 0, 0, margin: new Thickness(0, 0, 10, 14));
+                Place(BtHelperCard, 1, 0, margin: new Thickness(10, 0, 0, 14));
+
+                SettingsCol0.Width = new GridLength(1, GridUnitType.Star);
+                SettingsCol1.Width = new GridLength(0);
+                Place(DesignStudioCard, 0, 0, margin: new Thickness(0, 0, 0, 16));
+                Place(SystemSettingsCard, 0, 1, margin: new Thickness(0, 0, 0, 16));
+                break;
+
+            case "hifi-deck":
+                // Hi-Fi Mastering Desk: Wide Hero Link on top, Pair + Mic paired below!
+                WifiCol0.Width = new GridLength(1, GridUnitType.Star);
+                WifiCol1.Width = new GridLength(1, GridUnitType.Star);
+                WifiCol2.Width = new GridLength(0);
+                Place(WifiLinkCard, 0, 0, colSpan: 2, margin: new Thickness(0, 0, 0, 16));
+                Place(WifiPairCard, 0, 1, margin: new Thickness(0, 0, 8, 14));
+                Place(WifiMicCard, 1, 1, margin: new Thickness(8, 0, 0, 14));
+
+                BtCol0.Width = new GridLength(1, GridUnitType.Star);
+                BtCol1.Width = new GridLength(0);
+                Place(BtMainCard, 0, 0, margin: new Thickness(0, 0, 0, 16));
+                Place(BtHelperCard, 0, 1, margin: new Thickness(0, 0, 0, 16));
+
+                SettingsCol0.Width = new GridLength(1, GridUnitType.Star);
+                SettingsCol1.Width = new GridLength(0);
+                Place(DesignStudioCard, 0, 0, margin: new Thickness(0, 0, 0, 16));
+                Place(SystemSettingsCard, 0, 1, margin: new Thickness(0, 0, 0, 16));
+                break;
+
+            default: // "stack" (Liquid Glass Studio)
+                WifiCol0.Width = new GridLength(1, GridUnitType.Star);
+                WifiCol1.Width = new GridLength(0);
+                WifiCol2.Width = new GridLength(0);
+                Place(WifiLinkCard, 0, 0, margin: new Thickness(0, 0, 0, 16));
+                Place(WifiPairCard, 0, 1, margin: new Thickness(0, 0, 0, 16));
+                Place(WifiMicCard, 0, 2, margin: new Thickness(0, 0, 0, 16));
+
+                BtCol0.Width = new GridLength(1, GridUnitType.Star);
+                BtCol1.Width = new GridLength(0);
+                Place(BtMainCard, 0, 0, margin: new Thickness(0, 0, 0, 16));
+                Place(BtHelperCard, 0, 1, margin: new Thickness(0, 0, 0, 16));
+
+                SettingsCol0.Width = new GridLength(1, GridUnitType.Star);
+                SettingsCol1.Width = new GridLength(0);
+                Place(DesignStudioCard, 0, 0, margin: new Thickness(0, 0, 0, 16));
+                Place(SystemSettingsCard, 0, 1, margin: new Thickness(0, 0, 0, 16));
+                break;
+        }
     }
 
     private void Latency_Click(object sender, RoutedEventArgs e)
@@ -604,17 +782,32 @@ public partial class MainWindow : Window
     }
 
     // ---- Bluetooth ----
+    private void OpenBtSettings_Click(object sender, RoutedEventArgs e) => OpenUrl("ms-settings:bluetooth");
+
     private async Task RefreshDevicesAsync()
     {
         try
         {
-            BtMessage.Text = "SEARCHING…";
+            string? prevSelectedId = (DeviceList.SelectedItem as BluetoothDeviceItem)?.Id;
+            BtMessage.Text = "Searching paired Bluetooth devices…";
+            var warning = await _bt.GetAdapterWarningAsync();
             var list = await _bt.GetPairedDevicesAsync();
             _devices.Clear();
             foreach (var d in list) _devices.Add(d);
-            BtMessage.Text = _devices.Count == 0
-                ? "NO PAIRED PHONES FOUND. PAIR YOUR PHONE FIRST IN WINDOWS SETTINGS > BLUETOOTH & DEVICES."
-                : "";
+
+            if (!string.IsNullOrEmpty(prevSelectedId))
+            {
+                DeviceList.SelectedItem = _devices.FirstOrDefault(d => d.Id == prevSelectedId);
+            }
+            if (DeviceList.SelectedItem == null && _devices.Count > 0)
+            {
+                DeviceList.SelectedItem = _devices.FirstOrDefault(d => d.Status == "Connected") ?? _devices[0];
+            }
+
+            BtMessage.Text = warning ?? (_devices.Count == 0
+                ? "No paired phones found. Click \"Windows BT Settings\" above to pair your phone first."
+                : "");
+            UpdateBtButton();
         }
         catch (Exception ex)
         {

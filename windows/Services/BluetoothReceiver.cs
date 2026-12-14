@@ -1,6 +1,10 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi.Interfaces;
+using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
+using Windows.Devices.Radios;
 using Windows.Foundation;
 using Windows.Media.Audio;
 
@@ -41,98 +45,208 @@ public sealed class BluetoothReceiver : IDisposable
     }
 
     private readonly object _lock = new();
-    private readonly Dictionary<string, Entry> _connections = new();
+    private readonly Dictionary<string, Entry> _entries = new();
+    private readonly HashSet<string> _busyIds = new();
     private Task _pendingClose = Task.CompletedTask;
     private long _lastClosedTick;
 
     /// <summary>Raised with (deviceId, isConnected) whenever a connection opens or closes.</summary>
     public event Action<string, bool>? ConnectionChanged;
 
+    /// <summary>Checks whether the PC has an active Bluetooth adapter and turned-on radio.</summary>
+    public async Task<string?> GetAdapterWarningAsync()
+    {
+        try
+        {
+            var adapter = await BluetoothAdapter.GetDefaultAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(4));
+            if (adapter == null)
+                return "No Bluetooth adapter found on this PC. Use Wi-Fi mode or plug in a Bluetooth dongle.";
+
+            var radio = await adapter.GetRadioAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(4));
+            if (radio != null && radio.State != RadioState.On)
+                return "PC Bluetooth is turned OFF. Turn it on in Windows Bluetooth Settings.";
+        }
+        catch
+        {
+            // Ignore adapter query failure on locked-down systems; DeviceInformation query still runs.
+        }
+        return null;
+    }
+
     public async Task<IReadOnlyList<BluetoothDeviceItem>> GetPairedDevicesAsync()
     {
-        var infos = await DeviceInformation.FindAllAsync(AudioPlaybackConnection.GetDeviceSelector());
+        var infos = await DeviceInformation.FindAllAsync(AudioPlaybackConnection.GetDeviceSelector())
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(8));
 
         lock (_lock)
         {
-            return infos
-                .Select(i => new BluetoothDeviceItem
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = new List<BluetoothDeviceItem>();
+            foreach (var info in infos)
+            {
+                if (string.IsNullOrWhiteSpace(info.Id) || !seen.Add(info.Id)) continue;
+                bool isConnected = _entries.TryGetValue(info.Id, out var e)
+                    && e.Connection.State == AudioPlaybackConnectionState.Opened;
+                list.Add(new BluetoothDeviceItem
                 {
-                    Id = i.Id,
-                    Name = string.IsNullOrWhiteSpace(i.Name) ? "Unknown device" : i.Name,
-                    Status = _connections.ContainsKey(i.Id) ? "Connected" : "Paired"
-                })
-                .ToList();
+                    Id = info.Id,
+                    Name = string.IsNullOrWhiteSpace(info.Name) ? "Unknown device" : info.Name,
+                    Status = isConnected ? "Connected" : "Paired"
+                });
+            }
+            return list;
         }
     }
 
     public async Task ConnectAsync(string deviceId)
     {
+        if (string.IsNullOrWhiteSpace(deviceId))
+            throw new InvalidOperationException("No Bluetooth device selected.");
+
+        Entry? existingEntry;
         lock (_lock)
         {
-            if (_connections.ContainsKey(deviceId)) return;
+            if (_entries.TryGetValue(deviceId, out existingEntry) &&
+                existingEntry.Connection.State == AudioPlaybackConnectionState.Opened)
+                return;
+
+            if (!_busyIds.Add(deviceId)) return;
         }
 
-        // Wait for any in-flight disconnect/Dispose to fully finish first.
-        Task closing;
-        lock (_lock) closing = _pendingClose;
-        try { await closing; } catch { }
-
-        // Windows needs a brief settle window AFTER the previous AudioPlaybackConnection is fully
-        // disposed; reconnecting too fast leaves the A2DP sink pipeline connected but silent.
-        long sinceClose = Environment.TickCount64 - Volatile.Read(ref _lastClosedTick);
-        if (sinceClose < 1500) await Task.Delay((int)(1500 - sinceClose));
-
-        var connection = AudioPlaybackConnection.TryCreateFromId(deviceId)
-            ?? throw new InvalidOperationException("Windows could not create a connection for this device.");
-
-        TypedEventHandler<AudioPlaybackConnection, object> handler = (sender, _) =>
+        try
         {
-            if (sender.State != AudioPlaybackConnectionState.Closed) return;
+            var radioWarning = await GetAdapterWarningAsync();
+            if (radioWarning != null) throw new InvalidOperationException(radioWarning);
 
-            bool removed = false;
-            lock (_lock)
+            // Wait for any in-flight manual disconnect/Dispose to fully finish first.
+            Task closing;
+            lock (_lock) closing = _pendingClose;
+            try { await closing; } catch { }
+
+            long sinceClose = Environment.TickCount64 - Volatile.Read(ref _lastClosedTick);
+            if (sinceClose is >= 0 and < 1500)
+                await Task.Delay((int)(1500 - sinceClose));
+
+            // 1. If we already started an AudioPlaybackConnection for this device, reuse it!
+            // Disposing & recreating it after a tablet disconnect is what causes Windows A2DP Sink
+            // to drop immediately on the next OpenAsync() in the same process.
+            if (existingEntry != null)
             {
-                if (_connections.TryGetValue(deviceId, out var current) && ReferenceEquals(current.Connection, sender))
+                try
                 {
-                    _connections.Remove(deviceId);
-                    removed = true;
+                    var reuseResult = await existingEntry.Connection.OpenAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+                    if (reuseResult.Status != AudioPlaybackConnectionOpenResultStatus.Success)
+                        throw BuildOpenFailure(reuseResult);
+
+                    await WaitForOpenedAsync(existingEntry.Connection);
+                    if (existingEntry.Connection.State == AudioPlaybackConnectionState.Opened)
+                    {
+                        ConnectionChanged?.Invoke(deviceId, true);
+                        _ = Task.Run(RefreshOwnAudioSessionAsync);
+                        return;
+                    }
+
+                    // Reused instance still stayed closed; dispose and recreate fresh below.
+                    throw new COMException("Reused connection closed immediately.");
+                }
+                catch (InvalidOperationException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Stale connection (e.g. Bluetooth radio toggled or device re-paired): tear down and recreate below.
+                    lock (_lock) _entries.Remove(deviceId);
+                    var staleDispose = DisposeConnectionAsync(existingEntry.Connection, existingEntry.Handler);
+                    lock (_lock) _pendingClose = staleDispose;
+                    try { await staleDispose; } catch { }
+                    await Task.Delay(800);
                 }
             }
 
-            if (removed)
+            // 2. First time connecting to this device in this session: create, StartAsync, and OpenAsync.
+            AudioPlaybackConnection? connection = null;
+            TypedEventHandler<AudioPlaybackConnection, object>? handler = null;
+            bool registered = false;
+
+            try
             {
-                ConnectionChanged?.Invoke(deviceId, false);
-                _ = DisposeConnectionAsync(sender, null);
+                connection = AudioPlaybackConnection.TryCreateFromId(deviceId)
+                    ?? throw new InvalidOperationException("Windows could not initialize Bluetooth audio for this device. Try refreshing the list or re-pairing.");
+
+                handler = (sender, _) =>
+                {
+                    bool open = sender.State == AudioPlaybackConnectionState.Opened;
+                    ConnectionChanged?.Invoke(deviceId, open);
+                };
+                connection.StateChanged += handler;
+
+                await connection.StartAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(12));
+
+                lock (_lock)
+                {
+                    _entries[deviceId] = new Entry { Connection = connection, Handler = handler };
+                    registered = true;
+                }
+
+                await Task.Delay(250);
+                var result = await connection.OpenAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
+                if (result.Status != AudioPlaybackConnectionOpenResultStatus.Success)
+                    throw BuildOpenFailure(result);
+
+                await WaitForOpenedAsync(connection);
+                if (connection.State == AudioPlaybackConnectionState.Closed)
+                {
+                    throw new InvalidOperationException(
+                        "The phone closed the Bluetooth audio connection immediately. " +
+                        "On your phone's Bluetooth settings for this PC, make sure 'Media audio' is enabled and no other Bluetooth headset is active.");
+                }
+
+                ConnectionChanged?.Invoke(deviceId, true);
+                _ = Task.Run(RefreshOwnAudioSessionAsync);
             }
-        };
-        connection.StateChanged += handler;
-
-        // StartAsync publishes this PC as an A2DP sink; give Bluetooth a brief moment before OpenAsync
-        // so the phone negotiates the audio stream cleanly after a previous disconnect.
-        await connection.StartAsync();
-        await Task.Delay(250);
-        var result = await connection.OpenAsync();
-
-        if (result.Status != AudioPlaybackConnectionOpenResultStatus.Success)
-        {
-            await DisposeConnectionAsync(connection, handler);
-            throw new InvalidOperationException(result.Status switch
+            finally
             {
-                AudioPlaybackConnectionOpenResultStatus.RequestTimedOut =>
-                    "The device did not respond. Make sure it is nearby and its Bluetooth is on.",
-                AudioPlaybackConnectionOpenResultStatus.DeniedBySystem =>
-                    "Windows denied the connection.",
-                _ => $"Connection failed ({result.Status})."
-            });
+                // Only dispose if StartAsync() itself failed before registration.
+                // Once started, keep the AudioPlaybackConnection alive so reconnects work cleanly.
+                if (!registered && connection != null)
+                {
+                    var cleanup = DisposeConnectionAsync(connection, handler);
+                    lock (_lock) _pendingClose = cleanup;
+                    try { await cleanup; } catch { }
+                }
+            }
         }
-
-        lock (_lock)
+        catch (TimeoutException)
         {
-            _connections[deviceId] = new Entry { Connection = connection, Handler = handler };
+            throw new InvalidOperationException("Bluetooth timed out waiting for Windows/the phone. Toggle Bluetooth off/on and try again.");
         }
-        ConnectionChanged?.Invoke(deviceId, true);
+        finally
+        {
+            lock (_lock) _busyIds.Remove(deviceId);
+        }
+    }
 
-        _ = Task.Run(RefreshOwnAudioSessionAsync);
+    private static async Task WaitForOpenedAsync(AudioPlaybackConnection connection)
+    {
+        for (int i = 0; i < 6 && connection.State == AudioPlaybackConnectionState.Closed; i++)
+            await Task.Delay(50);
+    }
+
+    private static InvalidOperationException BuildOpenFailure(AudioPlaybackConnectionOpenResult result)
+    {
+        string detail = result.ExtendedError != null && !string.IsNullOrWhiteSpace(result.ExtendedError.Message)
+            ? $" ({result.ExtendedError.Message.Trim()})"
+            : "";
+        return new InvalidOperationException(result.Status switch
+        {
+            AudioPlaybackConnectionOpenResultStatus.RequestTimedOut =>
+                "The phone did not respond. Make sure its Bluetooth is on and it is within range.",
+            AudioPlaybackConnectionOpenResultStatus.DeniedBySystem =>
+                $"Windows denied the Bluetooth audio connection{detail}. Check Windows Bluetooth settings.",
+            _ => $"Bluetooth connection failed: {result.Status}{detail}."
+        });
     }
 
     /// <summary>
@@ -144,7 +258,7 @@ public sealed class BluetoothReceiver : IDisposable
         Entry? entry;
         lock (_lock)
         {
-            if (!_connections.Remove(deviceId, out entry)) return;
+            if (!_entries.Remove(deviceId, out entry)) return;
         }
 
         var disposeTask = DisposeConnectionAsync(entry.Connection, entry.Handler);
@@ -198,8 +312,9 @@ public sealed class BluetoothReceiver : IDisposable
                 var sessions = manager.Sessions;
                 for (int i = 0; i < sessions.Count; i++)
                 {
-                    var s = sessions[i];
-                    if (s.GetProcessID == pid && s.AudioMeterInformation.MasterPeakValue > 0.001f) return;
+                    using var s = sessions[i];
+                    if (s.GetProcessID == pid && s.AudioMeterInformation.MasterPeakValue > 0.001f)
+                        return;
                 }
                 await Task.Delay(100);
             }
@@ -208,8 +323,9 @@ public sealed class BluetoothReceiver : IDisposable
             var all = manager.Sessions;
             for (int i = 0; i < all.Count; i++)
             {
-                var session = all[i];
+                using var session = all[i];
                 if (session.GetProcessID != pid) continue;
+                if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
 
                 var volume = session.SimpleAudioVolume;
                 if (volume.Mute) continue; // muted on purpose
@@ -230,8 +346,8 @@ public sealed class BluetoothReceiver : IDisposable
         List<Entry> entries;
         lock (_lock)
         {
-            entries = _connections.Values.ToList();
-            _connections.Clear();
+            entries = _entries.Values.ToList();
+            _entries.Clear();
         }
         foreach (var entry in entries)
         {
