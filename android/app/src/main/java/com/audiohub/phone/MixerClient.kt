@@ -256,11 +256,18 @@ class MixerClient(
 
     private fun loop() {
         var failures = 0
+        var lastEmptyScanAt = 0L
         while (running) {
             val host = getHost().trim()
             if (host.isEmpty()) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastEmptyScanAt >= 2500L) {
+                    lastEmptyScanAt = now
+                    if (isOwner()) MixerState.status = "SEARCHING FOR PC..."
+                    if (rediscover()) continue
+                }
                 if (isOwner()) MixerState.status = "NO PC"
-                if (!pause(1000)) break
+                if (!pause(800)) break
                 continue
             }
 
@@ -275,7 +282,7 @@ class MixerClient(
                 val sock = Socket()
                 sock.tcpNoDelay = true
                 sock.keepAlive = true
-                sock.connect(InetSocketAddress(host, PORT), 2500)
+                sock.connect(InetSocketAddress(host, PORT), 1500)
                 sock.soTimeout = 5000 // the PC sends several updates per second; silence means the link died
                 socket = sock
                 failures = 0
@@ -308,24 +315,34 @@ class MixerClient(
             if (!store.paired) continue
             if (isOwner()) MixerState.status = "LINK LOST - RETRYING"
 
-            if (failures >= 3) {
-                failures = 0
+            // Immediately scan on the very first failure so a changed PC IP or delayed Wi-Fi wakeup
+            // reconnects right away instead of waiting 12+ seconds like before.
+            if (failures >= 1) {
                 if (isOwner()) MixerState.status = "SEARCHING FOR PC..."
-                rediscover()
+                if (rediscover()) {
+                    failures = 0
+                    continue
+                }
             }
-            if (!pause(1500)) break
+            if (!pause(1000)) break
         }
         if (isOwner()) MixerState.connected = false
     }
 
-    private fun rediscover() {
+    private fun rediscover(): Boolean {
         val pcs = try {
-            PcFinder.scan(context)
-        } catch (e: Exception) {
+            PcFinder.scan(context, timeoutMs = 1500, preferredName = getSavedName(), earlyStop = true)
+        } catch (_: Exception) {
             emptyList()
         }
-        val pick = PcFinder.pick(pcs, getSavedName()) ?: return
-        if (pick.address != getHost().trim()) onHostFound(pick)
+        val pick = PcFinder.pick(pcs, getSavedName()) ?: return false
+        val previous = getHost().trim()
+        if (pick.address != previous || getSavedName().isEmpty()) {
+            store.host = pick.address
+            store.name = pick.name
+            onHostFound(pick)
+        }
+        return true
     }
 
     private fun pause(ms: Long): Boolean =

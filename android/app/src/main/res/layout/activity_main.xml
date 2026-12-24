@@ -183,6 +183,57 @@
             </HorizontalScrollView>
         </FrameLayout>
 
+        <!-- Optional one-tap GitHub update banner (visible only when a newer APK is published) -->
+        <LinearLayout
+            android:id="@+id/updateBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/retro_panel"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dp"
+            android:paddingTop="8dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="8dp"
+            android:tag="panel"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/updateBannerTitle"
+                style="@style/RetroLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:tag="labelAccent"
+                android:text="Update available"
+                android:textSize="11.5sp" />
+
+            <Button
+                android:id="@+id/updateBannerBtn"
+                style="@style/RetroButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginLeft="8dp"
+                android:minWidth="0dp"
+                android:paddingLeft="12dp"
+                android:paddingRight="12dp"
+                android:text="Update"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/updateBannerCloseBtn"
+                style="@style/RetroButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginLeft="6dp"
+                android:minWidth="0dp"
+                android:paddingLeft="8dp"
+                android:paddingRight="8dp"
+                android:text="×"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <!-- Pages -->
         <FrameLayout
             android:layout_width="match_parent"

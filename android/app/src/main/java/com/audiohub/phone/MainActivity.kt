@@ -234,6 +234,23 @@ class MainActivity : Activity() {
     private lateinit var callsignInput: EditText
     private lateinit var settingsSummary: TextView
 
+    // GitHub Releases Auto-Updater UI
+    private var updateBanner: View? = null
+    private var updateBannerTitle: TextView? = null
+    private var updateBannerBtn: Button? = null
+    private var updateBannerCloseBtn: Button? = null
+    private lateinit var updateVersionText: TextView
+    private lateinit var updateStatusText: TextView
+    private lateinit var updateNotesText: TextView
+    private lateinit var updateProgressBar: android.widget.ProgressBar
+    private lateinit var updateInstallBtn: Button
+    private lateinit var updateCheckBtn: Button
+    private lateinit var updateReleasesBtn: Button
+    private var availableUpdate: AppUpdater.UpdateInfo? = null
+    private var updateBusy = false
+    private var pendingInstallApk = false
+    private var didAutoCheckUpdate = false
+
     // Staged Design Studio preview selections (committed only when user taps Apply Design)
     private var previewDesignId: String = "liquid-studio"
     private var previewThemeId: String = "glacier"
@@ -404,6 +421,18 @@ class MainActivity : Activity() {
         compactModeCheck = findViewById(R.id.compactModeCheck)
         callsignInput = findViewById(R.id.callsignInput)
         settingsSummary = findViewById(R.id.settingsSummary)
+        updateBanner = findViewById(R.id.updateBanner)
+        updateBannerTitle = findViewById(R.id.updateBannerTitle)
+        updateBannerBtn = findViewById(R.id.updateBannerBtn)
+        updateBannerCloseBtn = findViewById(R.id.updateBannerCloseBtn)
+        updateVersionText = findViewById(R.id.updateVersionText)
+        updateStatusText = findViewById(R.id.updateStatusText)
+        updateNotesText = findViewById(R.id.updateNotesText)
+        updateProgressBar = findViewById(R.id.updateProgressBar)
+        updateInstallBtn = findViewById(R.id.updateInstallBtn)
+        updateCheckBtn = findViewById(R.id.updateCheckBtn)
+        updateReleasesBtn = findViewById(R.id.updateReleasesBtn)
+        setupUpdateControls()
 
         miniPlayerText?.setOnClickListener { selectTab(TAB_REMOTE) }
         miniPlayPauseBtn?.setOnClickListener {
@@ -437,6 +466,13 @@ class MainActivity : Activity() {
         // First launch (nothing saved yet): look for the PC without being asked.
         if (savedInstanceState == null && hostInput.text.isBlank()) findPc()
 
+        if (!didAutoCheckUpdate) {
+            didAutoCheckUpdate = true
+            handler.postDelayed({
+                if (!isFinishing && !isDestroyed) checkForUpdates(silent = true)
+            }, 2200L)
+        }
+
         tabAudio.setOnClickListener { selectTab(TAB_AUDIO) }
         tabMixer.setOnClickListener { selectTab(TAB_MIXER) }
         tabRemote.setOnClickListener { selectTab(TAB_REMOTE) }
@@ -467,6 +503,14 @@ class MainActivity : Activity() {
         super.onResume()
         startMixer()
         handler.post(ticker)
+        if (pendingInstallApk && AppUpdater.canInstallPackages(this)) {
+            pendingInstallApk = false
+            try {
+                AppUpdater.launchInstaller(this)
+            } catch (e: Exception) {
+                updateStatusText.text = "Could not open installer: ${e.message}"
+            }
+        }
     }
 
     override fun onPause() {
@@ -668,7 +712,11 @@ class MainActivity : Activity() {
             store = store,
             getHost = { store.host },
             getSavedName = { store.name },
-            onHostFound = { pc -> runOnUiThread { useFound(pc) } }
+            onHostFound = { pc ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) useFound(pc, reconnect = false)
+                }
+            }
         )
         mixerClient = client
         client.setActiveTab(tab)
@@ -2411,7 +2459,7 @@ class MainActivity : Activity() {
                 appTitle.text = "AUDIO HUB"
                 appTitle.textSize = 20f
                 cursor.visibility = View.GONE
-                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · V2.2"
+                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · V${AppUpdater.currentVersionName(this)}"
             }
             "terminal" -> {
                 hRow?.gravity = android.view.Gravity.START
@@ -2431,7 +2479,7 @@ class MainActivity : Activity() {
                 appTitle.text = "AUDIO HUB"
                 appTitle.textSize = 25f
                 cursor.visibility = View.GONE
-                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · V2.2"
+                appSubtitle.text = if (store.customCallsign.isNotEmpty()) store.customCallsign.uppercase() else "${d.name.uppercase()} · V${AppUpdater.currentVersionName(this)}"
             }
         }
         (hRow?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
@@ -2644,12 +2692,149 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun useFound(pc: PcFinder.Pc) {
+    private fun useFound(pc: PcFinder.Pc, reconnect: Boolean = true) {
         store.host = pc.address
         store.name = pc.name
-        hostInput.setText(pc.address) // the text watcher sees nothing new: the store already has it
+        if (hostInput.text.toString().trim() != pc.address) {
+            hostInput.setText(pc.address) // text watcher sees store already matches
+        }
         hintText.text = "FOUND ${pc.name.uppercase()} (${pc.address})"
-        mixerClient?.reconnect()
+        if (reconnect) mixerClient?.reconnect()
+    }
+
+    // ---------------------------------------------------------------- GitHub Releases auto-updater
+
+    private fun setupUpdateControls() {
+        val currentVer = AppUpdater.currentVersionName(this)
+        updateVersionText.text = "v$currentVer"
+        updateCheckBtn.setOnClickListener { checkForUpdates(silent = false) }
+        updateInstallBtn.setOnClickListener { startAppUpdate() }
+        updateReleasesBtn.setOnClickListener {
+            val url = availableUpdate?.releaseUrl ?: AppUpdater.RELEASES_PAGE_URL
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            } catch (_: Exception) {
+                toast("Could not open browser")
+            }
+        }
+        updateBannerBtn?.setOnClickListener { startAppUpdate() }
+        updateBannerCloseBtn?.setOnClickListener { updateBanner?.visibility = View.GONE }
+    }
+
+    private fun checkForUpdates(silent: Boolean) {
+        if (updateBusy) return
+        updateBusy = true
+        updateCheckBtn.isEnabled = false
+        if (!silent) {
+            updateStatusText.text = "Checking GitHub Releases..."
+            updateNotesText.visibility = View.GONE
+        }
+        val appCtx = applicationContext
+        Thread {
+            val result = try {
+                Result.success(AppUpdater.checkForUpdate(appCtx))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            runOnUiThread {
+                updateBusy = false
+                updateCheckBtn.isEnabled = true
+                if (isFinishing || isDestroyed) return@runOnUiThread
+
+                result.onSuccess { info ->
+                    if (info.isUpdateAvailable) {
+                        availableUpdate = info
+                        updateStatusText.text = "Update available: ${info.tagName} (installed v${info.currentVersionText})"
+                        updateInstallBtn.text = "Update ${info.tagName}"
+                        updateInstallBtn.visibility = View.VISIBLE
+                        if (info.releaseNotes.isNotBlank()) {
+                            updateNotesText.text = info.releaseNotes.take(360)
+                            updateNotesText.visibility = View.VISIBLE
+                        }
+                        updateBannerTitle?.text = "Update ${info.tagName} available"
+                        updateBanner?.visibility = View.VISIBLE
+                    } else {
+                        availableUpdate = null
+                        updateInstallBtn.visibility = View.GONE
+                        updateNotesText.visibility = View.GONE
+                        updateBanner?.visibility = View.GONE
+                        updateStatusText.text = "You're up to date (v${info.currentVersionText})."
+                    }
+                }.onFailure { err ->
+                    if (!silent) {
+                        updateStatusText.text = "Check failed: ${err.message ?: "network error"}"
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun startAppUpdate() {
+        if (updateBusy) return
+        val info = availableUpdate ?: run {
+            checkForUpdates(silent = false)
+            return
+        }
+
+        // Switch to Settings so the user sees download progress & status.
+        if (tab != TAB_SETTINGS) selectTab(TAB_SETTINGS)
+
+        updateBusy = true
+        updateInstallBtn.isEnabled = false
+        updateCheckBtn.isEnabled = false
+        updateBannerBtn?.isEnabled = false
+        updateProgressBar.visibility = View.VISIBLE
+        updateProgressBar.progress = 0
+
+        val appCtx = applicationContext
+        Thread {
+            val downloadResult = try {
+                Result.success(
+                    AppUpdater.downloadApk(appCtx, info) { pct, status ->
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                updateProgressBar.progress = pct
+                                updateStatusText.text = status
+                            }
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+
+            runOnUiThread {
+                updateBusy = false
+                updateInstallBtn.isEnabled = true
+                updateCheckBtn.isEnabled = true
+                updateBannerBtn?.isEnabled = true
+                if (isFinishing || isDestroyed) return@runOnUiThread
+
+                downloadResult.onSuccess {
+                    updateProgressBar.progress = 100
+                    if (!AppUpdater.canInstallPackages(this)) {
+                        pendingInstallApk = true
+                        updateStatusText.text = "Allow 'Install unknown apps' for Audio Hub to finish updating."
+                        toast("Enable 'Allow from this source', then return")
+                        try {
+                            AppUpdater.openInstallPermissionSettings(this)
+                        } catch (e: Exception) {
+                            updateStatusText.text = "Open Settings to allow unknown apps: ${e.message}"
+                        }
+                        return@onSuccess
+                    }
+                    updateStatusText.text = "Launching installer for ${info.tagName}..."
+                    try {
+                        AppUpdater.launchInstaller(this)
+                    } catch (e: Exception) {
+                        updateStatusText.text = "Could not launch installer: ${e.message}"
+                    }
+                }.onFailure { err ->
+                    updateProgressBar.visibility = View.GONE
+                    updateStatusText.text = "Download failed: ${err.message ?: "error"}"
+                }
+            }
+        }.start()
     }
 
     // ---------------------------------------------------------------- starting streams

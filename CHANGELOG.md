@@ -2,6 +2,18 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.0] - 2026-12-24
+
+### Added
+- **In-App GitHub Auto-Updater (Windows & Android)**:
+  - **Windows** (`UpdateService.cs`, `MainWindow.xaml`, `MainWindow.xaml.cs`): Checks GitHub Releases automatically after launch and adds an **App Updates** card in **Settings** plus a one-click **Update Available** banner. Downloads `AudioHub.exe` with live progress, verifies size, PE header (`MZ`), and SHA-256 digest, swaps the running binary safely via a detached updater script (with `.bak` rollback and UAC prompt only if needed), and relaunches.
+  - **Android** (`AppUpdater.kt`, `ApkFileProvider.kt`, `AndroidManifest.xml`, `activity_main.xml`, `tab_settings.xml`, `MainActivity.kt`): Dependency-free updater checking GitHub Releases automatically after launch, with a portrait **Update Banner** and **[4] APP UPDATES** panel in **Settings**. Downloads & verifies the `.apk` (size, ZIP magic, SHA-256) into `cacheDir/updates` and launches Android's installer via a minimal read-only `ContentProvider` (`ApkFileProvider`), guiding users through **Install unknown apps** if needed and auto-resuming install on return.
+
+### Fixed
+- **Faster, More Reliable Android Auto-Connect (`PcFinder.kt`, `MixerClient.kt`, `MainActivity.kt`)**:
+  - Scans IPv4 broadcast addresses across all active `NetworkInterface`s (Wi-Fi, hotspot, USB tethering) plus `ConnectivityManager` fallback, acquires a `WifiManager.MulticastLock`, retries UDP discovery every 300ms, and supports early return when the remembered PC replies.
+  - Automatically runs host discovery when `host` is empty (every 2.5s) and after the very first failed TCP connect (1.5s timeout) instead of waiting 3 failed attempts (~12 seconds), connecting immediately on the next loop iteration without redundant `reconnect()` calls.
+
 ## [2.2.1] - 2026-12-14
 
 ### Changed

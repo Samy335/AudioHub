@@ -11,8 +11,8 @@ android {
         applicationId = "com.audiohub.phone"
         minSdk = 24            // Android 7.0+. Capturing phone audio needs Android 10+; the microphone works on all.
         targetSdk = 34
-        versionCode = 22
-        versionName = "2.2"
+        versionCode = 23
+        versionName = "2.3.0"
     }
 
     applicationVariants.all {

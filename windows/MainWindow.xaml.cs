@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     private bool _loadingOutputs;
     private bool _exiting;
     private bool _cleanedUp;
+    private UpdateInfo? _availableUpdate;
+    private bool _updateBusy;
 
     // Staged Design Studio preview selections (applied only when user clicks Apply Design)
     private string _previewDesignId = "liquid-studio";
@@ -78,6 +80,10 @@ public partial class MainWindow : Window
         DiscordClientIdBox.Text = _settings.DiscordClientId;
         DiscordClientSecretBox.Text = _settings.DiscordClientSecret;
         DiscordStreamKeyBox.Text = _settings.DiscordStreamHotkey;
+
+        SidebarVersionLabel.Text = $"PC Link · v{UpdateService.CurrentVersionText}";
+        TopVersionLabel.Text = $"v{UpdateService.CurrentVersionText}";
+        UpdateVersionText.Text = $"Installed: v{UpdateService.CurrentVersionText}";
         _discord.StateChanged += () => Dispatcher.BeginInvoke(() =>
         {
             var snap = _discord.GetSnapshot();
@@ -153,7 +159,11 @@ public partial class MainWindow : Window
         RefreshOutputs();
         if (_settings.AutoStartReceiving) StartWifi();
 
-        Loaded += async (_, _) => await RefreshDevicesAsync();
+        Loaded += async (_, _) =>
+        {
+            await RefreshDevicesAsync();
+            _ = CheckForUpdatesAsync(silent: true);
+        };
         Closed += (_, _) => Cleanup();
     }
 
@@ -783,6 +793,122 @@ public partial class MainWindow : Window
 
     // ---- Bluetooth ----
     private void OpenBtSettings_Click(object sender, RoutedEventArgs e) => OpenUrl("ms-settings:bluetooth");
+
+    // ---- GitHub Auto-Updater ----
+    private async void UpdateCheck_Click(object sender, RoutedEventArgs e) => await CheckForUpdatesAsync(silent: false);
+
+    private void UpdateOpenPage_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl(_availableUpdate?.ReleaseUrl ?? UpdateService.ReleasesPageUrl);
+
+    private void UpdateBannerDismiss_Click(object sender, RoutedEventArgs e) =>
+        UpdateBanner.Visibility = Visibility.Collapsed;
+
+    private async Task CheckForUpdatesAsync(bool silent)
+    {
+        if (_updateBusy) return;
+        _updateBusy = true;
+        UpdateCheckBtn.IsEnabled = false;
+        if (!silent)
+        {
+            UpdateStatusText.Text = "Checking GitHub Releases…";
+            UpdateNotesText.Visibility = Visibility.Collapsed;
+        }
+
+        try
+        {
+            if (silent) await Task.Delay(2500);
+            var info = await UpdateService.CheckForUpdateAsync();
+            if (info == null)
+            {
+                if (!silent) UpdateStatusText.Text = "Could not parse the latest release version.";
+                return;
+            }
+
+            if (info.IsUpdateAvailable)
+            {
+                _availableUpdate = info;
+                UpdateStatusText.Text = $"Update available: {info.TagName} (you have v{info.CurrentVersionText})";
+                UpdateInstallBtn.Content = $"Update to {info.TagName}";
+                UpdateInstallBtn.Visibility = Visibility.Visible;
+
+                if (!string.IsNullOrWhiteSpace(info.ReleaseNotes))
+                {
+                    var trimmed = info.ReleaseNotes.Length > 360
+                        ? info.ReleaseNotes[..360].TrimEnd() + "…"
+                        : info.ReleaseNotes;
+                    UpdateNotesText.Text = trimmed;
+                    UpdateNotesText.Visibility = Visibility.Visible;
+                }
+
+                BannerUpdateTitle.Text = $"Audio Hub {info.TagName} is available";
+                BannerUpdateSub.Text = $"Installed: v{info.CurrentVersionText} · Click Update to download and restart automatically.";
+                UpdateBanner.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _availableUpdate = null;
+                UpdateInstallBtn.Visibility = Visibility.Collapsed;
+                UpdateBanner.Visibility = Visibility.Collapsed;
+                UpdateNotesText.Visibility = Visibility.Collapsed;
+                UpdateStatusText.Text = $"You're up to date (v{info.CurrentVersionText}).";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!silent) UpdateStatusText.Text = "Update check failed: " + ex.Message;
+        }
+        finally
+        {
+            UpdateCheckBtn.IsEnabled = true;
+            _updateBusy = false;
+        }
+    }
+
+    private async void UpdateInstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateBusy) return;
+        var info = _availableUpdate;
+        if (info == null)
+        {
+            await CheckForUpdatesAsync(silent: false);
+            return;
+        }
+
+        _updateBusy = true;
+        UpdateInstallBtn.IsEnabled = false;
+        BannerUpdateBtn.IsEnabled = false;
+        UpdateCheckBtn.IsEnabled = false;
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateProgressBar.Value = 0;
+
+        // Jump to Settings tab if triggered from banner so the user sees live download progress.
+        SyncNavigation(2);
+
+        try
+        {
+            var progress = new Progress<(double Percent, string Status)>(p =>
+            {
+                UpdateProgressBar.Value = p.Percent;
+                UpdateStatusText.Text = p.Status;
+            });
+
+            await UpdateService.DownloadAndApplyAsync(info, progress);
+
+            // Helper script is running and waiting for this PID to exit.
+            _exiting = true;
+            Cleanup();
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
+            UpdateStatusText.Text = "Update failed: " + ex.Message;
+            UpdateInstallBtn.IsEnabled = true;
+            BannerUpdateBtn.IsEnabled = true;
+            UpdateCheckBtn.IsEnabled = true;
+            _updateBusy = false;
+        }
+    }
 
     private async Task RefreshDevicesAsync()
     {

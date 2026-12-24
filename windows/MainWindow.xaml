@@ -33,7 +33,7 @@
                         <TextBlock x:Name="BlinkCursor" Text="_" Style="{StaticResource Title}" FontSize="19"
                                    Foreground="{DynamicResource GreenBrush}" Visibility="Collapsed"/>
                     </StackPanel>
-                    <TextBlock Text="PC Link · v2.2" Style="{StaticResource Dim}" Margin="18,2,0,16"/>
+                    <TextBlock x:Name="SidebarVersionLabel" Text="PC Link · v2.3.0" Style="{StaticResource Dim}" Margin="18,2,0,16"/>
 
                     <RadioButton x:Name="SideTabBluetooth" Content="Bluetooth" GroupName="sideTabs" IsChecked="True"
                                  Style="{StaticResource SidebarNavButton}" Click="SideTab_Click"/>
@@ -64,7 +64,7 @@
                     <TextBlock Text="Audio Hub" Style="{StaticResource Title}" FontSize="18" VerticalAlignment="Center"/>
                     <TextBlock x:Name="TopBlinkCursor" Text="_" Style="{StaticResource Title}" FontSize="18"
                                Foreground="{DynamicResource GreenBrush}" Visibility="Collapsed" VerticalAlignment="Center"/>
-                    <TextBlock Text="v2.2" Style="{StaticResource Label}" Margin="8,3,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TopVersionLabel" Text="v2.3.0" Style="{StaticResource Label}" Margin="8,3,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
@@ -80,7 +80,24 @@
 
         <!-- ================= MAIN WORKSPACE ================= -->
         <ScrollViewer Grid.Column="1" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <Grid Margin="18,14,18,18">
+            <StackPanel Margin="18,14,18,18">
+                <!-- Optional one-click update banner shown only when a newer GitHub release is found -->
+                <Border x:Name="UpdateBanner" Style="{StaticResource InsetBox}" Margin="0,0,0,12" Padding="12,10" Visibility="Collapsed">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                            <Button x:Name="BannerUpdateBtn" Content="Update" Style="{StaticResource RetroButton}"
+                                    Padding="12,5" Margin="0,0,6,0" Click="UpdateInstall_Click"/>
+                            <Button Content="Later" Style="{StaticResource GhostButton}"
+                                    Padding="10,5" Click="UpdateBannerDismiss_Click"/>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="BannerUpdateTitle" Text="Update available" Style="{StaticResource Label}" FontSize="12.5"/>
+                            <TextBlock x:Name="BannerUpdateSub" Text="Click Update to download and restart automatically." Style="{StaticResource Dim}" FontSize="11"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Grid>
 
                 <!-- ================= BLUETOOTH TAB ================= -->
                 <Grid x:Name="PageBluetooth">
@@ -388,6 +405,32 @@
                         <StackPanel>
                             <TextBlock Text="System &amp; Audio Settings" Style="{StaticResource Heading}" Margin="0,0,0,14"/>
 
+                            <TextBlock Text="App Updates (GitHub Releases)" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+                            <Border Style="{StaticResource InsetBox}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock x:Name="UpdateVersionText" DockPanel.Dock="Right" Style="{StaticResource Dim}"
+                                                   Text="v2.3.0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Label}" TextWrapping="Wrap"
+                                                   Text="Press Check for Updates to inspect GitHub Releases."/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="UpdateNotesText" Style="{StaticResource Dim}" TextWrapping="Wrap"
+                                               Margin="0,6,0,0" Visibility="Collapsed" MaxHeight="90"/>
+                                    <ProgressBar x:Name="UpdateProgressBar" Height="8" Minimum="0" Maximum="100" Value="0"
+                                                 Margin="0,8,0,0" Visibility="Collapsed"
+                                                 Foreground="{DynamicResource GreenBrush}" Background="{DynamicResource PanelBrush}" BorderThickness="0"/>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button x:Name="UpdateInstallBtn" Content="Update Now"
+                                                Style="{StaticResource RetroButton}" Margin="0,0,8,4"
+                                                Visibility="Collapsed" Click="UpdateInstall_Click"/>
+                                        <Button x:Name="UpdateCheckBtn" Content="Check for Updates"
+                                                Style="{StaticResource GhostButton}" Margin="0,0,8,4" Click="UpdateCheck_Click"/>
+                                        <Button Content="Releases Page" Style="{StaticResource GhostButton}"
+                                                Margin="0,0,0,4" Click="UpdateOpenPage_Click"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
                             <CheckBox x:Name="CloseToTrayCheck" Style="{StaticResource SettingCheck}" Click="Settings_Click">
                                 <StackPanel>
                                     <TextBlock Text="Minimize to system tray on close" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -479,7 +522,8 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-            </Grid>
+                </Grid>
+            </StackPanel>
         </ScrollViewer>
 
         <!-- Optional CRT scanlines overlay (cached bitmap, zero idle CPU) -->
