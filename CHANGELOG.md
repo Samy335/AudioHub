@@ -10,8 +10,9 @@ All notable changes to **Audio Hub** are documented in this file.
   - **Android** (`RetroTheme.kt`, `MainActivity.kt`, `DesignPreviewView.kt`, `activity_main.xml`, `tab_power.xml`): Each design switches navigation dock modes (**Floating Capsule**, **Flush Edge-to-Edge Dock**, **Top Pill**, **Top Full-Glass**, **Top Neon Terminal**), **2-Column Audio Tiles** (`PHONE > PC` + `MIC > PC`), **4-Across Power Console Strip** vs **2×2 Grid**, header alignment/typography styles, and per-design card padding & border density.
 
 ### Fixed
-- **Bluetooth A2DP Sink Reconnect & Stability (`BluetoothReceiver.cs`, `MainWindow.xaml.cs`, `MainWindow.xaml`)**:
+- **Bluetooth A2DP Sink Reconnect & Multi-Device Stability (`BluetoothReceiver.cs`, `MainWindow.xaml.cs`, `MainWindow.xaml`)**:
   - Kept started `AudioPlaybackConnection` instances alive on remote disconnect (`StateChanged -> Closed`) and reused them on reconnect (`OpenAsync()`) instead of disposing & recreating them in the same process—fixing the immediate disconnect error when reconnecting a phone/tablet without restarting `AudioHub.exe`.
+  - Preserved and re-attached sibling connected Bluetooth devices when disconnecting one device while multiple devices are connected, keeping other connected devices active and showing `Connected`.
   - Added 12s/15s WinRT timeouts on `StartAsync`/`OpenAsync`, `_busyIds` re-entrancy protection, `GetAdapterWarningAsync()` radio-off diagnostics, `AudioSessionControl` COM disposal, preserved device selection on refresh, and a 1-click **Windows BT Settings** button.
 
 ## [2.2.0] - 2026-12-03

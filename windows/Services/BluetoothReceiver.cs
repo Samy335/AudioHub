@@ -47,6 +47,9 @@ public sealed class BluetoothReceiver : IDisposable
     private readonly object _lock = new();
     private readonly Dictionary<string, Entry> _entries = new();
     private readonly HashSet<string> _busyIds = new();
+    private readonly HashSet<string> _wantedConnected = new();
+    private int _activeDisconnects;
+    private long _lastDisconnectEndedTick;
     private Task _pendingClose = Task.CompletedTask;
     private long _lastClosedTick;
 
@@ -142,6 +145,7 @@ public sealed class BluetoothReceiver : IDisposable
                     await WaitForOpenedAsync(existingEntry.Connection);
                     if (existingEntry.Connection.State == AudioPlaybackConnectionState.Opened)
                     {
+                        lock (_lock) _wantedConnected.Add(deviceId);
                         ConnectionChanged?.Invoke(deviceId, true);
                         _ = Task.Run(RefreshOwnAudioSessionAsync);
                         return;
@@ -178,6 +182,28 @@ public sealed class BluetoothReceiver : IDisposable
                 handler = (sender, _) =>
                 {
                     bool open = sender.State == AudioPlaybackConnectionState.Opened;
+                    if (!open)
+                    {
+                        bool deferOrSuppress;
+                        lock (_lock)
+                        {
+                            // Disposing one AudioPlaybackConnection can make Windows transiently bounce
+                            // sibling A2DP connections (even slightly after Dispose returns).
+                            long sinceDisconnect = Environment.TickCount64 - Volatile.Read(ref _lastDisconnectEndedTick);
+                            deferOrSuppress = (_activeDisconnects > 0 || sinceDisconnect is >= 0 and < 5000)
+                                && _wantedConnected.Contains(deviceId);
+                            if (!deferOrSuppress) _wantedConnected.Remove(deviceId);
+                        }
+                        if (deferOrSuppress)
+                        {
+                            _ = VerifySiblingStateAsync(deviceId, sender);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        lock (_lock) _wantedConnected.Add(deviceId);
+                    }
                     ConnectionChanged?.Invoke(deviceId, open);
                 };
                 connection.StateChanged += handler;
@@ -203,6 +229,7 @@ public sealed class BluetoothReceiver : IDisposable
                         "On your phone's Bluetooth settings for this PC, make sure 'Media audio' is enabled and no other Bluetooth headset is active.");
                 }
 
+                lock (_lock) _wantedConnected.Add(deviceId);
                 ConnectionChanged?.Invoke(deviceId, true);
                 _ = Task.Run(RefreshOwnAudioSessionAsync);
             }
@@ -256,16 +283,178 @@ public sealed class BluetoothReceiver : IDisposable
     public async Task DisconnectAsync(string deviceId)
     {
         Entry? entry;
+        List<(string Id, Entry Entry)> siblingTargets;
         lock (_lock)
         {
+            _wantedConnected.Remove(deviceId);
             if (!_entries.Remove(deviceId, out entry)) return;
+            _activeDisconnects++;
+            siblingTargets = _entries
+                .Where(kv => kv.Key != deviceId && _wantedConnected.Contains(kv.Key))
+                .Select(kv => (kv.Key, kv.Value))
+                .ToList();
         }
 
-        var disposeTask = DisposeConnectionAsync(entry.Connection, entry.Handler);
-        lock (_lock) _pendingClose = disposeTask;
+        try
+        {
+            var disposeTask = DisposeConnectionAsync(entry.Connection, entry.Handler);
+            lock (_lock) _pendingClose = disposeTask;
 
-        await disposeTask;
-        ConnectionChanged?.Invoke(deviceId, false);
+            await disposeTask;
+            ConnectionChanged?.Invoke(deviceId, false);
+
+            if (siblingTargets.Count > 0)
+            {
+                await Task.Delay(400);
+                foreach (var (sibId, sibEntry) in siblingTargets)
+                {
+                    if (sibEntry.Connection.State == AudioPlaybackConnectionState.Opened)
+                    {
+                        ConnectionChanged?.Invoke(sibId, true);
+                        continue;
+                    }
+
+                    bool restored = await TryReattachSiblingAsync(sibId, sibEntry);
+                    if (restored)
+                    {
+                        ConnectionChanged?.Invoke(sibId, true);
+                    }
+                    else
+                    {
+                        lock (_lock) _wantedConnected.Remove(sibId);
+                        ConnectionChanged?.Invoke(sibId, false);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref _lastDisconnectEndedTick, Environment.TickCount64);
+            lock (_lock) _activeDisconnects--;
+        }
+    }
+
+    private async Task VerifySiblingStateAsync(string deviceId, AudioPlaybackConnection connection)
+    {
+        await Task.Delay(500);
+        bool stillWanted;
+        lock (_lock) stillWanted = _wantedConnected.Contains(deviceId);
+        if (!stillWanted) return;
+
+        if (connection.State == AudioPlaybackConnectionState.Opened)
+        {
+            ConnectionChanged?.Invoke(deviceId, true);
+            return;
+        }
+
+        // Wait if DisconnectAsync is still running its own restore loop.
+        bool disconnecting;
+        lock (_lock) disconnecting = _activeDisconnects > 0;
+        if (disconnecting) return;
+
+        Entry? entry;
+        lock (_lock) _entries.TryGetValue(deviceId, out entry);
+        bool reopened = entry != null && ReferenceEquals(entry.Connection, connection)
+            ? await TryReattachSiblingAsync(deviceId, entry)
+            : false;
+
+        if (reopened)
+        {
+            ConnectionChanged?.Invoke(deviceId, true);
+        }
+        else
+        {
+            lock (_lock) _wantedConnected.Remove(deviceId);
+            ConnectionChanged?.Invoke(deviceId, false);
+        }
+    }
+
+    private async Task<bool> TryReattachSiblingAsync(string sibId, Entry sibEntry)
+    {
+        // 1. Try re-opening the existing AudioPlaybackConnection first.
+        try
+        {
+            var res = await sibEntry.Connection.OpenAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(8));
+            if (res.Status == AudioPlaybackConnectionOpenResultStatus.Success)
+            {
+                await WaitForOpenedAsync(sibEntry.Connection);
+                if (sibEntry.Connection.State == AudioPlaybackConnectionState.Opened)
+                    return true;
+            }
+        }
+        catch { }
+
+        // 2. Disposing another device's AudioPlaybackConnection can invalidate this instance;
+        //    recreate a fresh AudioPlaybackConnection so it re-attaches cleanly.
+        lock (_lock)
+        {
+            if (_entries.TryGetValue(sibId, out var cur) && ReferenceEquals(cur, sibEntry))
+                _entries.Remove(sibId);
+        }
+        try { await DisposeConnectionAsync(sibEntry.Connection, sibEntry.Handler); } catch { }
+        await Task.Delay(350);
+
+        AudioPlaybackConnection? fresh = null;
+        TypedEventHandler<AudioPlaybackConnection, object>? handler = null;
+        bool registered = false;
+        try
+        {
+            fresh = AudioPlaybackConnection.TryCreateFromId(sibId);
+            if (fresh == null) return false;
+
+            handler = (sender, _) =>
+            {
+                bool open = sender.State == AudioPlaybackConnectionState.Opened;
+                if (!open)
+                {
+                    bool deferOrSuppress;
+                    lock (_lock)
+                    {
+                        long sinceDisconnect = Environment.TickCount64 - Volatile.Read(ref _lastDisconnectEndedTick);
+                        deferOrSuppress = (_activeDisconnects > 0 || sinceDisconnect is >= 0 and < 5000)
+                            && _wantedConnected.Contains(sibId);
+                        if (!deferOrSuppress) _wantedConnected.Remove(sibId);
+                    }
+                    if (deferOrSuppress)
+                    {
+                        _ = VerifySiblingStateAsync(sibId, sender);
+                        return;
+                    }
+                }
+                else
+                {
+                    lock (_lock) _wantedConnected.Add(sibId);
+                }
+                ConnectionChanged?.Invoke(sibId, open);
+            };
+            fresh.StateChanged += handler;
+
+            await fresh.StartAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            lock (_lock)
+            {
+                _entries[sibId] = new Entry { Connection = fresh, Handler = handler };
+                registered = true;
+            }
+
+            await Task.Delay(200);
+            var res = await fresh.OpenAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            if (res.Status != AudioPlaybackConnectionOpenResultStatus.Success)
+                return false;
+
+            await WaitForOpenedAsync(fresh);
+            return fresh.State == AudioPlaybackConnectionState.Opened;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (!registered && fresh != null)
+            {
+                try { await DisposeConnectionAsync(fresh, handler); } catch { }
+            }
+        }
     }
 
     private Task DisposeConnectionAsync(AudioPlaybackConnection connection, TypedEventHandler<AudioPlaybackConnection, object>? handler)
