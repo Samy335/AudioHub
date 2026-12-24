@@ -2,6 +2,11 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.1] - 2026-12-24
+
+### Changed
+- **App-Aware Media Tab Controls (Android)**: Video controls (`-10s`, `F FULL`, `C CC`, `+10s`, `▶ WATCH LIVE`, `TOUCHPAD`, and the sticky mini-player watch button) now appear only for video players and browsers (YouTube, Netflix, Twitch, VLC, Chrome, Edge, Firefox, Brave, Opera, etc.) and are automatically hidden for audio-only players (Spotify, YouTube Music, Apple Music, SoundCloud, Tidal, Deezer, etc.).
+
 ## [2.3.0] - 2026-12-24
 
 ### Added
