@@ -77,10 +77,12 @@ class MainActivity : Activity() {
         val prevBtn: Button,
         val playPauseBtn: Button,
         val nextBtn: Button,
+        val videoControlsRow: View,
         val rewBtn: Button,
         val fullBtn: Button,
         val ccBtn: Button,
         val fwdBtn: Button,
+        val watchRow: View,
         val watchBtn: Button,
         val remoteBtn: Button,
         val volLabel: TextView,
@@ -617,6 +619,33 @@ class MainActivity : Activity() {
         miniPlayerText?.text = "$dot $appTag · $title"
         miniPlayerText?.setTextColor(activePalette.text)
         miniPlayPauseBtn?.text = if (active.playing) "||" else "▶"
+        miniWatchBtn?.visibility = if (isVideoMedia(active)) View.VISIBLE else View.GONE
+    }
+
+    /** True for video players & browsers (YouTube, Netflix, VLC, Chrome, etc.); false for audio-only players (Spotify, YouTube Music, Apple Music, SoundCloud, etc.). */
+    private fun isVideoMedia(m: MediaInfo): Boolean {
+        val app = m.app.lowercase()
+        val id = m.appId.lowercase()
+        val emb = m.emblem.lowercase()
+
+        if (app.contains("youtube music") || id.contains("music.youtube")) return false
+        if (emb in setOf("spotify", "apple", "soundcloud")) return false
+
+        val audioOnlyHints = listOf(
+            "spotify", "apple music", "applemusic", "itunes", "soundcloud",
+            "tidal", "deezer", "amazon music", "amazonmusic", "pandora",
+            "aimp", "foobar", "winamp", "musicbee"
+        )
+        if (audioOnlyHints.any { app.contains(it) || id.contains(it) }) return false
+
+        if (emb in setOf("youtube", "netflix", "twitch", "vlc", "chrome", "browser", "video")) return true
+
+        val videoHints = listOf(
+            "youtube", "netflix", "twitch", "vlc", "mpv", "mpc", "potplayer",
+            "plex", "disney", "prime video", "hulu", "crunchyroll", "bilibili",
+            "vimeo", "dailymotion", "kick", "chrome", "edge", "firefox", "brave", "opera", "vivaldi"
+        )
+        return videoHints.any { app.contains(it) || id.contains(it) }
     }
 
     private fun launchWatch(sessionId: String, appName: String, appId: String, mixerId: String, title: String) {
@@ -931,10 +960,12 @@ class MainActivity : Activity() {
             prevBtn = view.findViewById(R.id.cardPrevBtn),
             playPauseBtn = view.findViewById(R.id.cardPlayPauseBtn),
             nextBtn = view.findViewById(R.id.cardNextBtn),
+            videoControlsRow = view.findViewById(R.id.cardVideoControlsRow),
             rewBtn = view.findViewById(R.id.cardRewBtn),
             fullBtn = view.findViewById(R.id.cardFullBtn),
             ccBtn = view.findViewById(R.id.cardCcBtn),
             fwdBtn = view.findViewById(R.id.cardFwdBtn),
+            watchRow = view.findViewById(R.id.cardWatchRow),
             watchBtn = view.findViewById(R.id.cardWatchBtn),
             remoteBtn = view.findViewById(R.id.cardRemoteBtn),
             volLabel = view.findViewById(R.id.cardVolLabel),
@@ -1064,6 +1095,11 @@ class MainActivity : Activity() {
         card.playState.setTextColor(getColor(if (m.playing) R.color.green else R.color.amber))
         card.pacman.setTimeline(m.posMs, m.durMs, m.playing, m.canSeek, m.receivedAtMs)
         card.playPauseBtn.text = if (m.playing) "[ || PAUSE ]" else "[ > PLAY ]"
+
+        // Show video controls (-10s, F FULL, C CC, +10s, WATCH LIVE, TOUCHPAD) only for video/browser apps.
+        val videoVis = if (isVideoMedia(m)) View.VISIBLE else View.GONE
+        card.videoControlsRow.visibility = videoVis
+        card.watchRow.visibility = videoVis
 
         // Independent app-only volume slider (never touches PC master volume).
         val targetApp = if (m.mixerId.isNotEmpty()) {

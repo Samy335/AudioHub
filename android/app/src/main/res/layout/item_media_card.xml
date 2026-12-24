@@ -184,8 +184,9 @@
             android:text="[ &gt;&gt;| ]" />
     </LinearLayout>
 
-    <!-- Quick Video Window Controls: -10s / F Fullscreen / C Captions / +10s -->
+    <!-- Quick Video Window Controls: -10s / F Fullscreen / C Captions / +10s (video apps only) -->
     <LinearLayout
+        android:id="@+id/cardVideoControlsRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -239,8 +240,9 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Resume watching live on this device OR open Touchpad/Keyboard Remote for this window -->
+    <!-- Resume watching live on this device OR open Touchpad/Keyboard Remote (video apps only) -->
     <LinearLayout
+        android:id="@+id/cardWatchRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
