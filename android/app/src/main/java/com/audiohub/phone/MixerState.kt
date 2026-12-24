@@ -63,6 +63,9 @@ data class DiscordInfo(
     val deafened: Boolean = false,
     val channel: String = "",
     val lastEvent: String = "",
+    val muteHotkey: String = "CTRL+SHIFT+M",
+    val deafenHotkey: String = "CTRL+SHIFT+D",
+    val streamHotkey: String = "CTRL+SHIFT+S",
     val members: List<DiscordMemberInfo> = emptyList()
 )
 

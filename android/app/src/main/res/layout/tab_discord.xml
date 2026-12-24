@@ -165,5 +165,54 @@
                 android:orientation="vertical" />
         </LinearLayout>
 
+        <!-- [3] Reconfigure Discord Hotkeys (synced with PC settings) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/retro_panel"
+            android:orientation="vertical"
+            android:paddingLeft="16dp"
+            android:paddingTop="16dp"
+            android:paddingRight="21dp"
+            android:paddingBottom="18dp"
+            android:tag="panel">
+
+            <TextView
+                style="@style/RetroHeading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="[3] DISCORD KEYBINDS" />
+
+            <TextView
+                style="@style/RetroDim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="MATCH THESE TO YOUR DISCORD KEYBINDS ON PC. CHANGES SYNC DIRECTLY TO WINDOWS." />
+
+            <TextView
+                android:id="@+id/discordKeybindsSummary"
+                style="@style/RetroLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@color/black"
+                android:padding="10dp"
+                android:tag="labelAccent"
+                android:text="MUTE: CTRL+SHIFT+M\nDEAFEN: CTRL+SHIFT+D\nSTREAM: CTRL+SHIFT+S"
+                android:textSize="11.5sp" />
+
+            <Button
+                android:id="@+id/discordEditKeybindsBtn"
+                style="@style/RetroButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:minHeight="42dp"
+                android:text="[ EDIT KEYBINDS ]"
+                android:textSize="12sp" />
+        </LinearLayout>
+
     </LinearLayout>
 </ScrollView>

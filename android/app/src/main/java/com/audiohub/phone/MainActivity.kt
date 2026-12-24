@@ -195,6 +195,8 @@ class MainActivity : Activity() {
     private lateinit var discordLastEvent: TextView
     private lateinit var discordMembersEmpty: TextView
     private lateinit var discordMembersList: LinearLayout
+    private lateinit var discordKeybindsSummary: TextView
+    private lateinit var discordEditKeybindsBtn: Button
     private var lastDiscordMembersKey = ""
 
     // Settings tab + Design Studio (Live Preview before Apply)
@@ -386,6 +388,8 @@ class MainActivity : Activity() {
         discordLastEvent = findViewById(R.id.discordLastEvent)
         discordMembersEmpty = findViewById(R.id.discordMembersEmpty)
         discordMembersList = findViewById(R.id.discordMembersList)
+        discordKeybindsSummary = findViewById(R.id.discordKeybindsSummary)
+        discordEditKeybindsBtn = findViewById(R.id.discordEditKeybindsBtn)
         previewStatusText = findViewById(R.id.previewStatusText)
         designPreview = findViewById(R.id.designPreview)
         applyDesignBtn = findViewById(R.id.applyDesignBtn)
@@ -1198,6 +1202,93 @@ class MainActivity : Activity() {
             mixerClient?.sendDiscord("reconnect")
             toast("RECONNECTING DISCORD RPC...")
         }
+        discordEditKeybindsBtn.setOnClickListener {
+            if (!MixerState.connected) {
+                toast("CONNECT TO YOUR PC FIRST")
+                return@setOnClickListener
+            }
+            showDiscordKeybindsDialog()
+        }
+    }
+
+    private fun showDiscordKeybindsDialog() {
+        val d = MixerState.discord
+        val dp = resources.displayMetrics.density
+        val pad = (16 * dp).roundToInt()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (12 * dp).roundToInt(), pad, (8 * dp).roundToInt())
+            setBackgroundColor(activePalette.panel)
+        }
+
+        fun makeField(label: String, initial: String): EditText {
+            val tv = TextView(this).apply {
+                text = label
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+                textSize = 11f
+                setTextColor(activePalette.accent)
+                setPadding(0, (8 * dp).roundToInt(), 0, (4 * dp).roundToInt())
+            }
+            val et = EditText(this).apply {
+                setText(initial)
+                setSingleLine(true)
+                hint = "e.g. CTRL+SHIFT+M or F10"
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 13f
+                setTextColor(activePalette.text)
+                setHintTextColor(activePalette.muted)
+                background = RetroTheme.makeInputDrawable(uiAppearance, dp)
+                val ip = (10 * dp).roundToInt()
+                setPadding(ip, ip, ip, ip)
+            }
+            root.addView(tv)
+            root.addView(et)
+            return et
+        }
+
+        val hint = TextView(this).apply {
+            text = "Format: CTRL+SHIFT+M, CTRL+ALT+D, ALT+F9, F10, etc."
+            typeface = android.graphics.Typeface.MONOSPACE
+            textSize = 10.5f
+            setTextColor(activePalette.muted)
+        }
+        root.addView(hint)
+
+        val muteEt = makeField("MUTE KEYBIND", d.muteHotkey)
+        val deafenEt = makeField("DEAFEN KEYBIND", d.deafenHotkey)
+        val streamEt = makeField("GO LIVE / STREAM KEYBIND", d.streamHotkey)
+
+        val scroll = android.widget.ScrollView(this).apply { addView(root) }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Discord Keybinds")
+            .setView(scroll)
+            .setPositiveButton("Save to PC") { _, _ ->
+                val m = muteEt.text.toString().trim().uppercase().ifEmpty { "CTRL+SHIFT+M" }
+                val df = deafenEt.text.toString().trim().uppercase().ifEmpty { "CTRL+SHIFT+D" }
+                val st = streamEt.text.toString().trim().uppercase().ifEmpty { "CTRL+SHIFT+S" }
+                mixerClient?.sendDiscordHotkeys(m, df, st)
+                MixerState.discord = MixerState.discord.copy(
+                    muteHotkey = m,
+                    deafenHotkey = df,
+                    streamHotkey = st
+                )
+                renderDiscord()
+                toast("SAVED KEYBINDS TO PC")
+            }
+            .setNeutralButton("Reset Defaults") { _, _ ->
+                mixerClient?.sendDiscordHotkeys("CTRL+SHIFT+M", "CTRL+SHIFT+D", "CTRL+SHIFT+S")
+                MixerState.discord = MixerState.discord.copy(
+                    muteHotkey = "CTRL+SHIFT+M",
+                    deafenHotkey = "CTRL+SHIFT+D",
+                    streamHotkey = "CTRL+SHIFT+S"
+                )
+                renderDiscord()
+                toast("RESET DISCORD KEYBINDS")
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
     }
 
     private fun retroSpinnerAdapter(items: List<String>): android.widget.ArrayAdapter<String> =
@@ -1672,8 +1763,10 @@ class MainActivity : Activity() {
         discordDeafenBtn.isEnabled = connected
         discordStreamBtn.isEnabled = connected
         discordReconnectBtn.isEnabled = connected
+        discordEditKeybindsBtn.isEnabled = connected
 
         val d = MixerState.discord
+        discordKeybindsSummary.text = "MUTE: ${d.muteHotkey}\nDEAFEN: ${d.deafenHotkey}\nSTREAM: ${d.streamHotkey}"
         if (connected && d.rpcConnected) {
             discordModeBadge.text = "[ RPC LIVE ]"
             discordModeBadge.setTextColor(getColor(R.color.green))

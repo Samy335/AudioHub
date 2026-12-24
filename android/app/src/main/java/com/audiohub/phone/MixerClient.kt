@@ -114,6 +114,17 @@ class MixerClient(
         send(JSONObject().put("cmd", "discord").put("action", action))
     }
 
+    fun sendDiscordHotkeys(mute: String, deafen: String, stream: String) {
+        send(
+            JSONObject()
+                .put("cmd", "discord")
+                .put("action", "set_hotkeys")
+                .put("mute", mute.trim().uppercase())
+                .put("deafen", deafen.trim().uppercase())
+                .put("stream", stream.trim().uppercase())
+        )
+    }
+
     fun sendWindowKey(sessionId: String, app: String, appId: String, mixerId: String, title: String, key: String) {
         send(
             JSONObject()
@@ -503,6 +514,9 @@ class MixerClient(
                     deafened = discObj.optBoolean("deafened", false),
                     channel = discObj.optString("channel", ""),
                     lastEvent = discObj.optString("lastEvent", ""),
+                    muteHotkey = discObj.optString("muteHotkey", "CTRL+SHIFT+M").ifBlank { "CTRL+SHIFT+M" },
+                    deafenHotkey = discObj.optString("deafenHotkey", "CTRL+SHIFT+D").ifBlank { "CTRL+SHIFT+D" },
+                    streamHotkey = discObj.optString("streamHotkey", "CTRL+SHIFT+S").ifBlank { "CTRL+SHIFT+S" },
                     members = membersList
                 )
             }

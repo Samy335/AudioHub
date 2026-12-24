@@ -227,8 +227,21 @@ public sealed class ControlServer : IDisposable
                 case "discord":
                 {
                     var action = root.GetProperty("action").GetString() ?? "";
-                    if (action == "reconnect") _ = _discord.ConnectRpcAsync();
-                    else _ = Task.Run(() => _discord.ExecuteAction(action));
+                    if (action == "reconnect")
+                    {
+                        _ = _discord.ConnectRpcAsync();
+                    }
+                    else if (action == "set_hotkeys")
+                    {
+                        string? mute = root.TryGetProperty("mute", out var muteKeyEl) ? muteKeyEl.GetString() : null;
+                        string? deafen = root.TryGetProperty("deafen", out var deafenKeyEl) ? deafenKeyEl.GetString() : null;
+                        string? stream = root.TryGetProperty("stream", out var streamKeyEl) ? streamKeyEl.GetString() : null;
+                        _discord.SetHotkeys(mute, deafen, stream);
+                    }
+                    else
+                    {
+                        _ = Task.Run(() => _discord.ExecuteAction(action));
+                    }
                     break;
                 }
                 case "volume":
@@ -354,6 +367,9 @@ public sealed class ControlServer : IDisposable
                     deafened = d.Deafened,
                     channel = d.ChannelName,
                     lastEvent = d.LastEvent,
+                    muteHotkey = d.MuteHotkey,
+                    deafenHotkey = d.DeafenHotkey,
+                    streamHotkey = d.StreamHotkey,
                     members = d.Members.Select(m => new
                     {
                         id = m.Id,

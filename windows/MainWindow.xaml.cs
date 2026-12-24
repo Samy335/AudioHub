@@ -79,7 +79,16 @@ public partial class MainWindow : Window
         ApplyTheme();
         DiscordClientIdBox.Text = _settings.DiscordClientId;
         DiscordClientSecretBox.Text = _settings.DiscordClientSecret;
+        DiscordMuteKeyBox.Text = _settings.DiscordMuteHotkey;
+        DiscordDeafenKeyBox.Text = _settings.DiscordDeafenHotkey;
         DiscordStreamKeyBox.Text = _settings.DiscordStreamHotkey;
+
+        _discord.StateChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            DiscordMuteKeyBox.Text = _settings.DiscordMuteHotkey;
+            DiscordDeafenKeyBox.Text = _settings.DiscordDeafenHotkey;
+            DiscordStreamKeyBox.Text = _settings.DiscordStreamHotkey;
+        });
 
         SidebarVersionLabel.Text = $"PC Link · v{UpdateService.CurrentVersionText}";
         TopVersionLabel.Text = $"v{UpdateService.CurrentVersionText}";
@@ -720,8 +729,7 @@ public partial class MainWindow : Window
     {
         _settings.DiscordClientId = DiscordClientIdBox.Text.Trim();
         _settings.DiscordClientSecret = DiscordClientSecretBox.Text.Trim();
-        var streamKey = DiscordStreamKeyBox.Text.Trim().ToUpperInvariant();
-        if (!string.IsNullOrEmpty(streamKey)) _settings.DiscordStreamHotkey = streamKey;
+        _discord.SetHotkeys(DiscordMuteKeyBox.Text, DiscordDeafenKeyBox.Text, DiscordStreamKeyBox.Text);
         _settings.Save();
 
         if (!string.IsNullOrEmpty(_settings.DiscordClientId) && !string.IsNullOrEmpty(_settings.DiscordClientSecret))

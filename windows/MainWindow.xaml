@@ -507,6 +507,14 @@
                                     <TextBox x:Name="DiscordClientSecretBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
                                              BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>
 
+                                    <TextBlock Text="Mute Hotkey (match Discord Keybinds)" Style="{StaticResource Dim}" Margin="0,8,0,3"/>
+                                    <TextBox x:Name="DiscordMuteKeyBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>
+
+                                    <TextBlock Text="Deafen Hotkey (match Discord Keybinds)" Style="{StaticResource Dim}" Margin="0,8,0,3"/>
+                                    <TextBox x:Name="DiscordDeafenKeyBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>
+
                                     <TextBlock Text="Go Live Hotkey (match Discord Keybinds)" Style="{StaticResource Dim}" Margin="0,8,0,3"/>
                                     <TextBox x:Name="DiscordStreamKeyBox" Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
                                              BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" Padding="8,6" FontFamily="Consolas"/>

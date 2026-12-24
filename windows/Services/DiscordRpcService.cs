@@ -16,7 +16,10 @@ public sealed record DiscordSnapshot(
     bool Deafened,
     string ChannelName,
     IReadOnlyList<DiscordVoiceMember> Members,
-    string LastEvent);
+    string LastEvent,
+    string MuteHotkey,
+    string DeafenHotkey,
+    string StreamHotkey);
 
 /// <summary>
 /// Controls Discord desktop on Windows:
@@ -57,7 +60,10 @@ public sealed class DiscordRpcService : IDisposable
                 _deafened,
                 _channelName,
                 _members.Values.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-                _lastEvent);
+                _lastEvent,
+                _settings.DiscordMuteHotkey,
+                _settings.DiscordDeafenHotkey,
+                _settings.DiscordStreamHotkey);
         }
     }
 
@@ -106,6 +112,31 @@ public sealed class DiscordRpcService : IDisposable
             _status = "HOTKEY MODE (RPC NOT CONNECTED)";
         }
         StateChanged?.Invoke();
+    }
+
+    public void SetHotkeys(string? mute, string? deafen, string? stream)
+    {
+        bool changed = false;
+        lock (_lock)
+        {
+            if (!string.IsNullOrWhiteSpace(mute))
+            {
+                var v = mute.Trim().ToUpperInvariant();
+                if (_settings.DiscordMuteHotkey != v) { _settings.DiscordMuteHotkey = v; changed = true; }
+            }
+            if (!string.IsNullOrWhiteSpace(deafen))
+            {
+                var v = deafen.Trim().ToUpperInvariant();
+                if (_settings.DiscordDeafenHotkey != v) { _settings.DiscordDeafenHotkey = v; changed = true; }
+            }
+            if (!string.IsNullOrWhiteSpace(stream))
+            {
+                var v = stream.Trim().ToUpperInvariant();
+                if (_settings.DiscordStreamHotkey != v) { _settings.DiscordStreamHotkey = v; changed = true; }
+            }
+            if (changed) _settings.Save();
+        }
+        if (changed) StateChanged?.Invoke();
     }
 
     public void ExecuteAction(string action)

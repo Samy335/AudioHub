@@ -2,6 +2,13 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.2] - 2026-12-24
+
+### Added
+- **Configurable Discord Keybinds from Android (Two-Way Sync)**:
+  - Added a **`[3] DISCORD KEYBINDS`** card and **`[ EDIT KEYBINDS ]`** dialog on the Android Discord tab (`tab_discord.xml`, `MainActivity.kt`, `MixerState.kt`, `MixerClient.kt`) to customize **Mute**, **Deafen**, and **Go Live / Stream** hotkeys to match PC Discord, with **Save to PC** and **Reset Defaults**.
+  - Added `set_hotkeys` sync on Windows (`DiscordRpcService.cs`, `ControlServer.cs`) and exposed **Mute Hotkey** and **Deafen Hotkey** boxes alongside **Go Live Hotkey** in Windows Settings (`MainWindow.xaml`, `MainWindow.xaml.cs`).
+
 ## [2.3.1] - 2026-12-24
 
 ### Changed
