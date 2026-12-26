@@ -50,6 +50,7 @@ public sealed class BluetoothReceiver : IDisposable
     private readonly HashSet<string> _wantedConnected = new();
     private int _activeDisconnects;
     private long _lastDisconnectEndedTick;
+    private int _nudgeGeneration;
     private Task _pendingClose = Task.CompletedTask;
     private long _lastClosedTick;
 
@@ -147,7 +148,7 @@ public sealed class BluetoothReceiver : IDisposable
                     {
                         lock (_lock) _wantedConnected.Add(deviceId);
                         ConnectionChanged?.Invoke(deviceId, true);
-                        _ = Task.Run(RefreshOwnAudioSessionAsync);
+                        ScheduleAudioSessionRefresh();
                         return;
                     }
 
@@ -203,6 +204,7 @@ public sealed class BluetoothReceiver : IDisposable
                     else
                     {
                         lock (_lock) _wantedConnected.Add(deviceId);
+                        ScheduleAudioSessionRefresh();
                     }
                     ConnectionChanged?.Invoke(deviceId, open);
                 };
@@ -231,7 +233,7 @@ public sealed class BluetoothReceiver : IDisposable
 
                 lock (_lock) _wantedConnected.Add(deviceId);
                 ConnectionChanged?.Invoke(deviceId, true);
-                _ = Task.Run(RefreshOwnAudioSessionAsync);
+                ScheduleAudioSessionRefresh();
             }
             finally
             {
@@ -318,6 +320,7 @@ public sealed class BluetoothReceiver : IDisposable
                     if (restored)
                     {
                         ConnectionChanged?.Invoke(sibId, true);
+                        ScheduleAudioSessionRefresh();
                     }
                     else
                     {
@@ -361,6 +364,7 @@ public sealed class BluetoothReceiver : IDisposable
         if (reopened)
         {
             ConnectionChanged?.Invoke(deviceId, true);
+            ScheduleAudioSessionRefresh();
         }
         else
         {
@@ -478,50 +482,92 @@ public sealed class BluetoothReceiver : IDisposable
         });
     }
 
+    private void ScheduleAudioSessionRefresh()
+    {
+        int gen = Interlocked.Increment(ref _nudgeGeneration);
+        _ = Task.Run(() => RefreshOwnAudioSessionAsync(gen));
+    }
+
     /// <summary>
-    /// Sound check after connecting: refreshes Windows audio sessions and, if Audio Hub's own
-    /// A2DP sink session stays silent, nudges it (mute/unmute once) so Windows re-binds playback.
-    /// Never overrides if the user muted Audio Hub on purpose.
+    /// Wakes Windows' A2DP sink audio session after connect/reconnect. On Windows 10/11,
+    /// AudioPlaybackConnection sometimes leaves Audio Hub's session gain latched at 0 until
+    /// a mute/unmute state change event forces audiodg to re-apply playback gain.
+    /// Runs on every Opened transition (single-flight), checks both early and late in case
+    /// Windows creates the session slowly, and never overrides an intentional user mute.
     /// </summary>
-    private static async Task RefreshOwnAudioSessionAsync()
+    private async Task RefreshOwnAudioSessionAsync(int generation)
     {
         try
         {
-            await Task.Delay(1200);
-            using var enumerator = new MMDeviceEnumerator();
-            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            // Check twice: quickly (~700ms) for instant reconnects, then again (~2200ms later)
+            // in case Windows takes a couple of seconds to spin up the AudioSessionControl.
+            int[] delaysMs = [700, 1500, 1800];
+            bool nudgedAny = false;
             int pid = Environment.ProcessId;
 
-            var manager = device.AudioSessionManager;
-
-            // Listen for 2 seconds. Any sound from our session means everything is working.
-            for (int tick = 0; tick < 20; tick++)
+            foreach (int delay in delaysMs)
             {
-                if (tick == 0 || tick == 10) manager.RefreshSessions();
+                await Task.Delay(delay);
+                if (Volatile.Read(ref _nudgeGeneration) != generation) return;
+
+                using var enumerator = new MMDeviceEnumerator();
+                using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                var manager = device.AudioSessionManager;
+                manager.RefreshSessions();
                 var sessions = manager.Sessions;
+
+                bool foundSession = false;
+                bool hasAudioPeak = false;
+
                 for (int i = 0; i < sessions.Count; i++)
                 {
-                    using var s = sessions[i];
-                    if (s.GetProcessID == pid && s.AudioMeterInformation.MasterPeakValue > 0.001f)
-                        return;
+                    using var session = sessions[i];
+                    if (session.GetProcessID != pid) continue;
+                    if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
+
+                    foundSession = true;
+                    if (session.AudioMeterInformation.MasterPeakValue > 0.001f)
+                    {
+                        hasAudioPeak = true;
+                        break;
+                    }
                 }
-                await Task.Delay(100);
-            }
 
-            manager.RefreshSessions();
-            var all = manager.Sessions;
-            for (int i = 0; i < all.Count; i++)
-            {
-                using var session = all[i];
-                if (session.GetProcessID != pid) continue;
-                if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
+                // Audio is already flowing normally — don't touch mute.
+                if (hasAudioPeak) return;
 
-                var volume = session.SimpleAudioVolume;
-                if (volume.Mute) continue; // muted on purpose
+                if (foundSession)
+                {
+                    manager.RefreshSessions();
+                    var freshSessions = manager.Sessions;
+                    for (int i = 0; i < freshSessions.Count; i++)
+                    {
+                        using var session = freshSessions[i];
+                        if (session.GetProcessID != pid) continue;
+                        if (session.State == AudioSessionState.AudioSessionStateExpired) continue;
 
-                volume.Mute = true;
-                await Task.Delay(200);
-                volume.Mute = false;
+                        var volume = session.SimpleAudioVolume;
+                        if (volume.Mute) continue; // muted on purpose by the user
+
+                        // Force audiodg to re-apply gain; try/finally guarantees we never leave it muted.
+                        float savedVol = volume.Volume;
+                        try
+                        {
+                            volume.Mute = true;
+                            await Task.Delay(120);
+                        }
+                        finally
+                        {
+                            try { volume.Mute = false; } catch { }
+                            try { if (Math.Abs(volume.Volume - savedVol) > 0.001f) volume.Volume = savedVol; } catch { }
+                        }
+                        nudgedAny = true;
+                    }
+
+                    // If we already nudged once on the first pass and the session still existed,
+                    // wait briefly on the next iteration only to catch a late-created session or re-nudge once.
+                    if (nudgedAny && delay >= 1500) return;
+                }
             }
         }
         catch

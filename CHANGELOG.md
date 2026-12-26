@@ -2,6 +2,11 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.3] - 2026-12-26
+
+### Fixed
+- **Bluetooth Reconnect Silent Audio (`BluetoothReceiver.cs`)**: Upgraded the automatic A2DP audio session wake-up nudge (`ScheduleAudioSessionRefresh`) to run on every `Opened` transition (manual connect, reused connection, sibling re-attach, and remote reconnect), use single-flight generation cancellation, check across multiple passes (`700ms` / `1500ms` / `1800ms`) so late-created sessions are caught, and guarantee unmute via `try/finally` without overriding intentional user mutes.
+
 ## [2.3.2] - 2026-12-24
 
 ### Added
