@@ -189,48 +189,78 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:background="@drawable/retro_panel"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingLeft="12dp"
             android:paddingTop="8dp"
             android:paddingRight="10dp"
             android:paddingBottom="8dp"
-            android:tag="panel"
+            android:tag="glassChrome"
             android:visibility="gone">
 
-            <TextView
-                android:id="@+id/updateBannerTitle"
-                style="@style/RetroLabel"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:tag="labelAccent"
-                android:text="Update available"
-                android:textSize="11.5sp" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/updateBannerTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:tag="labelAccent"
+                    android:text="Update available"
+                    android:textColor="@color/green"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/updateBannerSub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:tag="mutedText"
+                    android:text="Tap Update to download &amp; install"
+                    android:textColor="@color/green_dim"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/updateBannerBtn"
                 style="@style/RetroButton"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginLeft="8dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="10dp"
+                android:includeFontPadding="false"
                 android:minWidth="0dp"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp"
+                android:minHeight="36dp"
+                android:paddingLeft="14dp"
+                android:paddingTop="6dp"
+                android:paddingRight="14dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
                 android:text="Update"
-                android:textSize="11sp" />
+                android:textSize="11.5sp" />
 
             <Button
                 android:id="@+id/updateBannerCloseBtn"
                 style="@style/RetroButton"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="wrap_content"
                 android:layout_marginLeft="6dp"
+                android:includeFontPadding="false"
                 android:minWidth="0dp"
-                android:paddingLeft="8dp"
-                android:paddingRight="8dp"
-                android:text="×"
+                android:minHeight="36dp"
+                android:paddingLeft="10dp"
+                android:paddingTop="6dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="6dp"
+                android:singleLine="true"
+                android:text="✕"
                 android:textSize="12sp" />
         </LinearLayout>
 

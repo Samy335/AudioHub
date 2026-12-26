@@ -241,6 +241,7 @@ class MainActivity : Activity() {
     // GitHub Releases Auto-Updater UI
     private var updateBanner: View? = null
     private var updateBannerTitle: TextView? = null
+    private var updateBannerSub: TextView? = null
     private var updateBannerBtn: Button? = null
     private var updateBannerCloseBtn: Button? = null
     private lateinit var updateVersionText: TextView
@@ -429,6 +430,7 @@ class MainActivity : Activity() {
         settingsSummary = findViewById(R.id.settingsSummary)
         updateBanner = findViewById(R.id.updateBanner)
         updateBannerTitle = findViewById(R.id.updateBannerTitle)
+        updateBannerSub = findViewById(R.id.updateBannerSub)
         updateBannerBtn = findViewById(R.id.updateBannerBtn)
         updateBannerCloseBtn = findViewById(R.id.updateBannerCloseBtn)
         updateVersionText = findViewById(R.id.updateVersionText)
@@ -2873,14 +2875,29 @@ class MainActivity : Activity() {
                 result.onSuccess { info ->
                     if (info.isUpdateAvailable) {
                         availableUpdate = info
-                        updateStatusText.text = "Update available: ${info.tagName} (installed v${info.currentVersionText})"
-                        updateInstallBtn.text = "Update ${info.tagName}"
+                        val ready = info.isAlreadyDownloaded
+                        updateStatusText.text = if (ready) {
+                            "${info.tagName} is downloaded and ready to install."
+                        } else {
+                            "Update available: ${info.tagName} (installed v${info.currentVersionText})"
+                        }
+                        updateInstallBtn.text = if (ready) "Install ${info.tagName}" else "Update ${info.tagName}"
                         updateInstallBtn.visibility = View.VISIBLE
                         if (info.releaseNotes.isNotBlank()) {
                             updateNotesText.text = info.releaseNotes.take(360)
                             updateNotesText.visibility = View.VISIBLE
                         }
-                        updateBannerTitle?.text = "Update ${info.tagName} available"
+                        updateBannerTitle?.text = if (ready) {
+                            "${info.tagName} ready to install"
+                        } else {
+                            "Update ${info.tagName} available"
+                        }
+                        updateBannerSub?.text = if (ready) {
+                            "Downloaded on device — tap Install"
+                        } else {
+                            "Installed v${info.currentVersionText} · Tap Update"
+                        }
+                        updateBannerBtn?.text = if (ready) "Install" else "Update"
                         updateBanner?.visibility = View.VISIBLE
                     } else {
                         availableUpdate = null
@@ -2940,6 +2957,11 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
 
                 downloadResult.onSuccess {
+                    availableUpdate = info.copy(isAlreadyDownloaded = true)
+                    updateInstallBtn.text = "Install ${info.tagName}"
+                    updateBannerTitle?.text = "${info.tagName} ready to install"
+                    updateBannerSub?.text = "Downloaded on device — tap Install"
+                    updateBannerBtn?.text = "Install"
                     updateProgressBar.progress = 100
                     if (!AppUpdater.canInstallPackages(this)) {
                         pendingInstallApk = true

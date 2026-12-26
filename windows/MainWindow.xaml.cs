@@ -835,8 +835,11 @@ public partial class MainWindow : Window
             if (info.IsUpdateAvailable)
             {
                 _availableUpdate = info;
-                UpdateStatusText.Text = $"Update available: {info.TagName} (you have v{info.CurrentVersionText})";
-                UpdateInstallBtn.Content = $"Update to {info.TagName}";
+                bool ready = info.IsAlreadyDownloaded;
+                UpdateStatusText.Text = ready
+                    ? $"{info.TagName} is already downloaded and ready to install."
+                    : $"Update available: {info.TagName} (you have v{info.CurrentVersionText})";
+                UpdateInstallBtn.Content = ready ? $"Install {info.TagName}" : $"Update to {info.TagName}";
                 UpdateInstallBtn.Visibility = Visibility.Visible;
 
                 if (!string.IsNullOrWhiteSpace(info.ReleaseNotes))
@@ -848,8 +851,13 @@ public partial class MainWindow : Window
                     UpdateNotesText.Visibility = Visibility.Visible;
                 }
 
-                BannerUpdateTitle.Text = $"Audio Hub {info.TagName} is available";
-                BannerUpdateSub.Text = $"Installed: v{info.CurrentVersionText} · Click Update to download and restart automatically.";
+                BannerUpdateTitle.Text = ready
+                    ? $"Audio Hub {info.TagName} ready to install"
+                    : $"Audio Hub {info.TagName} is available";
+                BannerUpdateSub.Text = ready
+                    ? "Already downloaded on this PC · Click Install to restart."
+                    : $"Installed: v{info.CurrentVersionText} · Click Update to download and restart automatically.";
+                BannerUpdateBtn.Content = ready ? "Install" : "Update";
                 UpdateBanner.Visibility = Visibility.Visible;
             }
             else

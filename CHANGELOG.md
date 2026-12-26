@@ -2,6 +2,14 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.4] - 2026-12-26
+
+### Fixed
+- **Cross-Tab Update Banner UI (`activity_main.xml`, `MainWindow.xaml`)**: Switched Android's update banner from `tag="panel"` to `tag="glassChrome"` so theme padding doesn't bloat it, added a clean title + subtitle layout with `ellipsize="end"`, and removed the hardcoded `34dp` button height that clipped `Update` / `×`. Added `TextWrapping="Wrap"` to Windows banner text.
+
+### Improved
+- **Cached Update Installer Reuse (`AppUpdater.kt`, `ApkFileProvider.kt`, `UpdateService.cs`, `MainActivity.kt`, `MainWindow.xaml.cs`)**: Moved Android's downloaded APK into `filesDir/updates` with `cached_tag` tracking, and verified existing downloaded binaries on both Android and Windows (size, header, SHA-256). Reloading or closing the app now reuses the downloaded update (`Install vX.Y.Z`) instead of re-downloading it.
+
 ## [2.3.3] - 2026-12-26
 
 ### Fixed

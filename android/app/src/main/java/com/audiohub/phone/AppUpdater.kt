@@ -15,15 +15,16 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Checks GitHub Releases for newer Audio Hub Android APK versions, downloads & verifies the APK
- * into cacheDir/updates, and opens Android's native package installer via [ApkFileProvider].
- * Zero third-party dependencies.
+ * Checks GitHub Releases for newer Audio Hub Android APK versions, caches the verified APK
+ * in filesDir/updates so reloads/restarts never re-download it, and opens Android's native
+ * package installer via [ApkFileProvider]. Zero third-party dependencies.
  */
 object AppUpdater {
     const val REPO_OWNER = "Samy335"
     const val REPO_NAME = "AudioHub"
     const val LATEST_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
     const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
+    private const val PREFS_NAME = "audiohub_updates"
 
     data class UpdateInfo(
         val tagName: String,
@@ -35,7 +36,8 @@ object AppUpdater {
         val downloadUrl: String,
         val expectedSize: Long,
         val expectedSha256: String?,
-        val isUpdateAvailable: Boolean
+        val isUpdateAvailable: Boolean,
+        val isAlreadyDownloaded: Boolean = false
     )
 
     fun currentVersionName(context: Context): String = try {
@@ -48,9 +50,38 @@ object AppUpdater {
             @Suppress("DEPRECATION")
             context.packageManager.getPackageInfo(context.packageName, 0)
         }
-        info.versionName ?: "2.3.0"
+        info.versionName ?: "2.3.3"
     } catch (_: Exception) {
-        "2.3.0"
+        "2.3.3"
+    }
+
+    /** Returns true if the APK for [info] is already saved on disk and passes integrity checks. */
+    fun isCachedUpdateReady(context: Context, info: UpdateInfo): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val cachedTag = prefs.getString("cached_tag", "") ?: ""
+        if (!cachedTag.equals(info.tagName, ignoreCase = true)) return false
+
+        val file = ApkFileProvider.getUpdateFile(context)
+        return isValidApk(file, info.expectedSize, info.expectedSha256)
+    }
+
+    private fun saveCachedMeta(context: Context, tagName: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString("cached_tag", tagName)
+            .apply()
+    }
+
+    private fun clearCachedUpdate(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove("cached_tag")
+            .apply()
+        try {
+            val old = ApkFileProvider.getUpdateFile(context)
+            if (old.exists()) old.delete()
+        } catch (_: Exception) {
+        }
     }
 
     /** Blocking network call: run from a background thread. */
@@ -103,16 +134,7 @@ object AppUpdater {
                 compareVersions(remoteClean, currentClean) > 0 &&
                 downloadUrl.isNotBlank()
 
-            if (!isNewer) {
-                // Clean up stale cached APK when already up to date.
-                try {
-                    val old = ApkFileProvider.getUpdateFile(context)
-                    if (old.exists()) old.delete()
-                } catch (_: Exception) {
-                }
-            }
-
-            return UpdateInfo(
+            val info = UpdateInfo(
                 tagName = tagName.ifBlank { "v$current" },
                 remoteVersionText = remoteClean?.joinToString(".") ?: tagName.removePrefix("v").removePrefix("V"),
                 currentVersionText = current,
@@ -124,12 +146,23 @@ object AppUpdater {
                 expectedSha256 = expectedSha256,
                 isUpdateAvailable = isNewer
             )
+
+            if (!isNewer) {
+                clearCachedUpdate(context)
+                return info
+            }
+
+            val alreadyReady = isCachedUpdateReady(context, info)
+            return info.copy(isAlreadyDownloaded = alreadyReady)
         } finally {
             conn.disconnect()
         }
     }
 
-    /** Downloads and verifies the APK into cacheDir/updates. Run from a background thread. */
+    /**
+     * Returns the verified local APK if already downloaded for [info], otherwise downloads
+     * and verifies it into filesDir/updates so reloads/restarts reuse it without re-downloading.
+     */
     fun downloadApk(
         context: Context,
         info: UpdateInfo,
@@ -140,6 +173,11 @@ object AppUpdater {
         }
 
         val target = ApkFileProvider.getUpdateFile(context)
+        if (isCachedUpdateReady(context, info)) {
+            onProgress(100, "Using downloaded ${info.tagName} APK...")
+            return target
+        }
+
         val part = File(target.parentFile, target.name + ".part")
         if (part.exists()) part.delete()
 
@@ -149,7 +187,6 @@ object AppUpdater {
         var redirects = 0
         var conn: HttpURLConnection? = null
         try {
-            // Follow HTTPS redirects explicitly (GitHub redirects release downloads to CDN).
             while (true) {
                 val c = (URL(url).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
@@ -210,27 +247,32 @@ object AppUpdater {
 
         onProgress(100, "Verifying APK...")
 
-        if (!part.exists() || part.length() < 100_000L) {
+        if (!isValidApk(part, info.expectedSize, info.expectedSha256)) {
             part.delete()
-            throw IllegalStateException("Downloaded APK is incomplete.")
-        }
-        if (info.expectedSize > 0L && part.length() != info.expectedSize) {
-            part.delete()
-            throw IllegalStateException("Downloaded APK size mismatch.")
+            throw IllegalStateException("Downloaded APK failed integrity check.")
         }
 
-        // Verify ZIP/APK magic header ('PK\x03\x04')
-        val magic = ByteArray(4)
-        val readMagic = FileInputStream(part).use { it.read(magic) }
-        if (readMagic != 4 || magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) {
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) {
+            part.copyTo(target, overwrite = true)
             part.delete()
-            throw IllegalStateException("Downloaded file is not a valid APK.")
         }
+        saveCachedMeta(context, info.tagName)
+        return target
+    }
 
-        // Verify SHA-256 digest when GitHub provides it
-        if (!info.expectedSha256.isNullOrBlank()) {
+    private fun isValidApk(file: File, expectedSize: Long, expectedSha256: String?): Boolean {
+        if (!file.exists() || file.length() < 100_000L) return false
+        if (expectedSize > 0L && file.length() != expectedSize) return false
+
+        // Verify ZIP/APK magic header ('PK')
+        val magic = ByteArray(2)
+        val readMagic = try { FileInputStream(file).use { it.read(magic) } } catch (_: Exception) { 0 }
+        if (readMagic != 2 || magic[0] != 0x50.toByte() || magic[1] != 0x4B.toByte()) return false
+
+        if (!expectedSha256.isNullOrBlank()) {
             val md = MessageDigest.getInstance("SHA-256")
-            FileInputStream(part).use { input ->
+            FileInputStream(file).use { input ->
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     val n = input.read(buf)
@@ -239,18 +281,9 @@ object AppUpdater {
                 }
             }
             val actualHex = md.digest().joinToString("") { "%02x".format(it) }
-            if (!actualHex.equals(info.expectedSha256, ignoreCase = true)) {
-                part.delete()
-                throw IllegalStateException("APK checksum verification failed.")
-            }
+            if (!actualHex.equals(expectedSha256, ignoreCase = true)) return false
         }
-
-        if (target.exists()) target.delete()
-        if (!part.renameTo(target)) {
-            part.copyTo(target, overwrite = true)
-            part.delete()
-        }
-        return target
+        return true
     }
 
     fun canInstallPackages(context: Context): Boolean =

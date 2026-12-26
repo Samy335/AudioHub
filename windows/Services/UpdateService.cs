@@ -20,6 +20,7 @@ public sealed class UpdateInfo
     public long ExpectedSize { get; init; }
     public string? ExpectedSha256 { get; init; }
     public bool IsUpdateAvailable { get; init; }
+    public bool IsAlreadyDownloaded { get; init; }
 }
 
 /// <summary>
@@ -115,6 +116,14 @@ public static class UpdateService
             }
         }
 
+        bool isAvailable = remoteVer > CurrentVersion && !string.IsNullOrWhiteSpace(downloadUrl);
+        bool isDownloaded = false;
+        if (isAvailable)
+        {
+            string cachedPath = GetCachedExePath(remoteVer);
+            isDownloaded = await VerifyExecutableAsync(cachedPath, expectedSize, expectedSha256, timeoutCts.Token);
+        }
+
         return new UpdateInfo
         {
             TagName = tagName,
@@ -126,8 +135,49 @@ public static class UpdateService
             DownloadUrl = downloadUrl,
             ExpectedSize = expectedSize,
             ExpectedSha256 = expectedSha256,
-            IsUpdateAvailable = remoteVer > CurrentVersion && !string.IsNullOrWhiteSpace(downloadUrl)
+            IsUpdateAvailable = isAvailable,
+            IsAlreadyDownloaded = isDownloaded
         };
+    }
+
+    private static string GetUpdateDir() => Path.Combine(Path.GetTempPath(), "AudioHub-Updates");
+
+    private static string GetCachedExePath(Version remoteVer)
+    {
+        string safeVer = $"{remoteVer.Major}.{remoteVer.Minor}.{Math.Max(0, remoteVer.Build)}";
+        return Path.Combine(GetUpdateDir(), $"AudioHub-{safeVer}.exe");
+    }
+
+    private static async Task<bool> VerifyExecutableAsync(string path, long expectedSize, string? expectedSha256, CancellationToken ct)
+    {
+        try
+        {
+            var fi = new FileInfo(path);
+            if (!fi.Exists || fi.Length < 1_000_000) return false;
+            if (expectedSize > 0 && fi.Length != expectedSize) return false;
+
+            byte[] magic = new byte[2];
+            await using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (await fs.ReadAsync(magic, ct) != 2 || magic[0] != 0x4D || magic[1] != 0x5A)
+                    return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            {
+                await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                byte[] hash = await SHA256.HashDataAsync(fs, ct);
+                string actualHex = Convert.ToHexString(hash).ToLowerInvariant();
+                if (!actualHex.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static async Task DownloadAndApplyAsync(
@@ -145,89 +195,66 @@ public static class UpdateService
         if (Path.GetFileName(currentExe).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Auto-update is only available when running the published AudioHub.exe binary.");
 
-        string updateDir = Path.Combine(Path.GetTempPath(), "AudioHub-Updates");
+        string updateDir = GetUpdateDir();
         Directory.CreateDirectory(updateDir);
 
-        string safeVer = $"{info.RemoteVersion.Major}.{info.RemoteVersion.Minor}.{Math.Max(0, info.RemoteVersion.Build)}";
-        string tempExe = Path.Combine(updateDir, $"AudioHub-{safeVer}.exe");
+        string tempExe = GetCachedExePath(info.RemoteVersion);
         string partExe = tempExe + ".part";
 
-        try { if (File.Exists(partExe)) File.Delete(partExe); } catch { }
-
-        progress?.Report((0, $"Downloading {info.TagName}…"));
-
-        using (var resp = await Http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        // Reuse already-downloaded & verified update binary on disk instead of re-downloading.
+        bool alreadyValid = await VerifyExecutableAsync(tempExe, info.ExpectedSize, info.ExpectedSha256, ct);
+        if (alreadyValid)
         {
-            resp.EnsureSuccessStatusCode();
-            long total = resp.Content.Headers.ContentLength ?? info.ExpectedSize;
+            progress?.Report((100, $"Using downloaded {info.TagName}…"));
+        }
+        else
+        {
+            try { if (File.Exists(partExe)) File.Delete(partExe); } catch { }
 
-            await using var netStream = await resp.Content.ReadAsStreamAsync(ct);
-            await using var fileStream = new FileStream(partExe, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            progress?.Report((0, $"Downloading {info.TagName}…"));
 
-            var buffer = new byte[81920];
-            long received = 0;
-            int read;
-            long lastReportTick = 0;
-
-            while ((read = await netStream.ReadAsync(buffer, ct)) > 0)
+            using (var resp = await Http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
             {
-                await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                received += read;
+                resp.EnsureSuccessStatusCode();
+                long total = resp.Content.Headers.ContentLength ?? info.ExpectedSize;
 
-                long now = Environment.TickCount64;
-                if (now - lastReportTick >= 80 || (total > 0 && received >= total))
+                await using var netStream = await resp.Content.ReadAsStreamAsync(ct);
+                await using var fileStream = new FileStream(partExe, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+
+                var buffer = new byte[81920];
+                long received = 0;
+                int read;
+                long lastReportTick = 0;
+
+                while ((read = await netStream.ReadAsync(buffer, ct)) > 0)
                 {
-                    lastReportTick = now;
-                    double pct = total > 0 ? Math.Min(100, received * 100.0 / total) : 0;
-                    string label = total > 0
-                        ? $"Downloading {info.TagName}… {received / 1048576.0:F1} / {total / 1048576.0:F1} MB"
-                        : $"Downloading {info.TagName}… {received / 1048576.0:F1} MB";
-                    progress?.Report((pct, label));
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                    received += read;
+
+                    long now = Environment.TickCount64;
+                    if (now - lastReportTick >= 80 || (total > 0 && received >= total))
+                    {
+                        lastReportTick = now;
+                        double pct = total > 0 ? Math.Min(100, received * 100.0 / total) : 0;
+                        string label = total > 0
+                            ? $"Downloading {info.TagName}… {received / 1048576.0:F1} / {total / 1048576.0:F1} MB"
+                            : $"Downloading {info.TagName}… {received / 1048576.0:F1} MB";
+                        progress?.Report((pct, label));
+                    }
                 }
             }
-        }
 
-        progress?.Report((100, "Verifying update…"));
+            progress?.Report((100, "Verifying update…"));
 
-        var fileInfo = new FileInfo(partExe);
-        if (!fileInfo.Exists || fileInfo.Length < 1_000_000)
-        {
-            TryDelete(partExe);
-            throw new InvalidOperationException("Downloaded file looks incomplete or corrupted.");
-        }
-
-        if (info.ExpectedSize > 0 && fileInfo.Length != info.ExpectedSize)
-        {
-            TryDelete(partExe);
-            throw new InvalidOperationException($"Downloaded size mismatch ({fileInfo.Length} vs {info.ExpectedSize} bytes).");
-        }
-
-        // Verify PE header ('MZ')
-        byte[] magic = new byte[2];
-        await using (var fs = new FileStream(partExe, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            if (await fs.ReadAsync(magic, ct) != 2 || magic[0] != 0x4D || magic[1] != 0x5A)
+            if (!await VerifyExecutableAsync(partExe, info.ExpectedSize, info.ExpectedSha256, ct))
             {
                 TryDelete(partExe);
-                throw new InvalidOperationException("Downloaded file is not a valid Windows executable.");
+                throw new InvalidOperationException("Downloaded update failed verification. Please try again.");
             }
-        }
 
-        // Verify SHA-256 digest when provided by GitHub Releases API
-        if (!string.IsNullOrWhiteSpace(info.ExpectedSha256))
-        {
-            await using var fs = new FileStream(partExe, FileMode.Open, FileAccess.Read, FileShare.Read);
-            byte[] hash = await SHA256.HashDataAsync(fs, ct);
-            string actualHex = Convert.ToHexString(hash).ToLowerInvariant();
-            if (!actualHex.Equals(info.ExpectedSha256, StringComparison.OrdinalIgnoreCase))
-            {
-                TryDelete(partExe);
-                throw new InvalidOperationException("Update checksum verification failed. Please try again.");
-            }
+            TryDelete(tempExe);
+            File.Move(partExe, tempExe);
         }
-
-        TryDelete(tempExe);
-        File.Move(partExe, tempExe);
 
         string targetDir = Path.GetDirectoryName(currentExe) ?? "";
         bool needsElevation = !CanWriteToDirectory(targetDir);

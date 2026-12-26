@@ -91,8 +91,8 @@
                                     Padding="10,5" Click="UpdateBannerDismiss_Click"/>
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="BannerUpdateTitle" Text="Update available" Style="{StaticResource Label}" FontSize="12.5"/>
-                            <TextBlock x:Name="BannerUpdateSub" Text="Click Update to download and restart automatically." Style="{StaticResource Dim}" FontSize="11"/>
+                            <TextBlock x:Name="BannerUpdateTitle" Text="Update available" Style="{StaticResource Label}" FontSize="12.5" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="BannerUpdateSub" Text="Click Update to download and restart automatically." Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

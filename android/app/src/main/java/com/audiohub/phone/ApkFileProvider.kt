@@ -24,7 +24,7 @@ class ApkFileProvider : ContentProvider() {
         const val UPDATE_FILE_NAME = "AudioHub-update.apk"
 
         fun getUpdateFile(context: Context): File {
-            val dir = File(context.cacheDir, UPDATE_DIR_NAME)
+            val dir = File(context.filesDir, UPDATE_DIR_NAME)
             if (!dir.exists()) dir.mkdirs()
             return File(dir, UPDATE_FILE_NAME)
         }
