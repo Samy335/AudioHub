@@ -2,6 +2,13 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.5] - 2026-12-31
+
+### Improved
+- **Android UI/UX & Native Animations (`RetroTheme.kt`, `MainActivity.kt`)**:
+  - Added springy button press feedback (`OvershootInterpolator` rebound + subtle `KEYBOARD_TAP` haptic tick).
+  - Added staggered upward panel entrances on tab switches, active tab micro-pop with automatic horizontal scroll-into-view, smooth slide/fade transitions for the sticky Now-Playing mini-player pill and cross-tab update banner, staggered card entrances for Media cards & Stream Deck rows, and album-art crossfades on track changes. Respects `animationStyle == "off"`.
+
 ## [2.3.4] - 2026-12-26
 
 ### Fixed

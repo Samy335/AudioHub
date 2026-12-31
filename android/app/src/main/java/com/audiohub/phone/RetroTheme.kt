@@ -726,26 +726,121 @@ object RetroTheme {
             view.setOnTouchListener(null)
             view.scaleX = 1f
             view.scaleY = 1f
+            view.alpha = 1f
             return
         }
         view.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(65).start()
+                    v.animate().cancel()
+                    v.animate()
+                        .scaleX(0.95f)
+                        .scaleY(0.95f)
+                        .alpha(0.88f)
+                        .setDuration(60)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(110)
-                        .setInterpolator(DecelerateInterpolator()).start()
+                    v.animate().cancel()
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .alpha(1f)
+                        .setDuration(180)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.2f))
+                        .start()
                 }
             }
             false
         }
     }
 
+    /** Crisp micro-pop feedback when a tab, toggle, or status pill changes state. */
+    fun pulsePop(view: View, enabled: Boolean = true, fromScale: Float = 0.92f) {
+        if (!enabled) return
+        view.animate().cancel()
+        view.scaleX = fromScale
+        view.scaleY = fromScale
+        view.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(220)
+            .setInterpolator(android.view.animation.OvershootInterpolator(2.0f))
+            .start()
+    }
+
+    /** Smoothly slides & fades a floating banner or mini-player pill into view. */
+    fun animateSlideVisible(view: View, visible: Boolean, fromYDp: Float = 20f, enabled: Boolean = true) {
+        val dp = view.resources.displayMetrics.density
+        if (!enabled) {
+            view.animate().cancel()
+            view.visibility = if (visible) View.VISIBLE else View.GONE
+            view.alpha = 1f
+            view.translationY = 0f
+            return
+        }
+
+        if (visible) {
+            if (view.visibility == View.VISIBLE && view.alpha >= 0.99f && view.translationY == 0f) return
+            view.animate().cancel()
+            view.visibility = View.VISIBLE
+            view.alpha = 0f
+            view.translationY = fromYDp * dp
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(230)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                .start()
+        } else {
+            if (view.visibility != View.VISIBLE) return
+            view.animate().cancel()
+            view.animate()
+                .alpha(0f)
+                .translationY(fromYDp * dp * 0.7f)
+                .setDuration(150)
+                .withEndAction {
+                    view.visibility = View.GONE
+                    view.alpha = 1f
+                    view.translationY = 0f
+                }
+                .start()
+        }
+    }
+
+    /** Smooth entrance for newly added dynamic cards (Media cards, Stream Deck tiles, etc.). */
+    fun animateCardEnter(view: View, delayMs: Long = 0L, enabled: Boolean = true) {
+        if (!enabled) {
+            view.alpha = 1f
+            view.translationY = 0f
+            view.scaleX = 1f
+            view.scaleY = 1f
+            return
+        }
+        val dp = view.resources.displayMetrics.density
+        view.animate().cancel()
+        view.alpha = 0f
+        view.translationY = 16f * dp
+        view.scaleX = 0.965f
+        view.scaleY = 0.965f
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setStartDelay(delayMs)
+            .setDuration(260)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f))
+            .start()
+    }
+
     fun animateTabIn(page: View, style: String, goingRight: Boolean) {
         page.animate().cancel()
         page.alpha = 1f
         page.translationX = 0f
+        page.translationY = 0f
         page.scaleX = 1f
         page.scaleY = 1f
 
@@ -753,22 +848,63 @@ object RetroTheme {
             "off" -> return
             "fade" -> {
                 page.alpha = 0f
-                page.animate().alpha(1f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
+                page.animate()
+                    .alpha(1f)
+                    .setDuration(190)
+                    .setInterpolator(DecelerateInterpolator(1.4f))
+                    .start()
             }
             "pop" -> {
                 page.alpha = 0f
-                page.scaleX = 0.96f
-                page.scaleY = 0.96f
-                page.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(180).setInterpolator(DecelerateInterpolator()).start()
+                page.scaleX = 0.955f
+                page.scaleY = 0.955f
+                page.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(240)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.1f))
+                    .start()
             }
             else -> {
-                val shift = (if (goingRight) 44f else -44f) * page.resources.displayMetrics.density
+                val shift = (if (goingRight) 42f else -42f) * page.resources.displayMetrics.density
                 page.alpha = 0f
                 page.translationX = shift
-                page.animate().alpha(1f).translationX(0f)
-                    .setDuration(185).setInterpolator(DecelerateInterpolator()).start()
+                page.scaleX = 0.985f
+                page.scaleY = 0.985f
+                page.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(235)
+                    .setInterpolator(DecelerateInterpolator(1.8f))
+                    .start()
             }
+        }
+
+        // Gently stagger the first few panels inside the page's ScrollView container.
+        val container = if (page is ViewGroup && page.childCount == 1 && page.getChildAt(0) is ViewGroup) {
+            page.getChildAt(0) as ViewGroup
+        } else {
+            page as? ViewGroup
+        } ?: return
+
+        val dp = page.resources.displayMetrics.density
+        val count = container.childCount.coerceAtMost(6)
+        for (i in 0 until count) {
+            val child = container.getChildAt(i)
+            if (child.visibility != View.VISIBLE) continue
+            child.animate().cancel()
+            child.alpha = 0f
+            child.translationY = 12f * dp
+            child.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(i * 32L)
+                .setDuration(240)
+                .setInterpolator(DecelerateInterpolator(1.7f))
+                .start()
         }
     }
 }

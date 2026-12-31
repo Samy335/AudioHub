@@ -572,6 +572,21 @@ class MainActivity : Activity() {
             }
             val goingRight = tabOrderIndex(selected) >= tabOrderIndex(prev)
             RetroTheme.animateTabIn(activePage, store.animationStyle, goingRight)
+
+            val activeTabBtn = when (selected) {
+                TAB_AUDIO -> tabAudio
+                TAB_MIXER -> tabMixer
+                TAB_REMOTE -> tabRemote
+                TAB_DECK -> tabDeck
+                TAB_DISCORD -> tabDiscord
+                TAB_POWER -> tabPower
+                else -> tabSettings
+            }
+            RetroTheme.pulsePop(activeTabBtn, uiAppearance.animateButtons, fromScale = 0.90f)
+            (activeTabBtn.parent?.parent as? android.widget.HorizontalScrollView)?.post {
+                val targetX = (activeTabBtn.left - ((activeTabBtn.parent?.parent as? View)?.width ?: 0) / 3).coerceAtLeast(0)
+                (activeTabBtn.parent?.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(targetX, 0)
+            }
         }
     }
 
@@ -605,20 +620,20 @@ class MainActivity : Activity() {
 
     private fun renderMiniPlayer() {
         val pill = miniPlayerPill ?: return
+        val animOn = uiAppearance.animateButtons
         if (!MixerState.connected || !uiAppearance.design.showMiniPlayer || tab == TAB_REMOTE) {
-            pill.visibility = View.GONE
+            RetroTheme.animateSlideVisible(pill, visible = false, fromYDp = 24f, enabled = animOn)
             miniSession = null
             return
         }
         val active = MixerState.mediaSessions.firstOrNull { it.playing }
             ?: MixerState.mediaSessions.firstOrNull { it.title.isNotEmpty() }
         if (active == null) {
-            pill.visibility = View.GONE
+            RetroTheme.animateSlideVisible(pill, visible = false, fromYDp = 24f, enabled = animOn)
             miniSession = null
             return
         }
         miniSession = active
-        pill.visibility = View.VISIBLE
         val appTag = active.app.ifEmpty { "Media" }
         val title = active.title.ifEmpty { appTag }
         val dot = if (active.playing) "●" else "◌"
@@ -626,6 +641,7 @@ class MainActivity : Activity() {
         miniPlayerText?.setTextColor(activePalette.text)
         miniPlayPauseBtn?.text = if (active.playing) "||" else "▶"
         miniWatchBtn?.visibility = if (isVideoMedia(active)) View.VISIBLE else View.GONE
+        RetroTheme.animateSlideVisible(pill, visible = true, fromYDp = 24f, enabled = animOn)
     }
 
     /** True for video players & browsers (YouTube, Netflix, VLC, Chrome, etc.); false for audio-only players (Spotify, YouTube Music, Apple Music, SoundCloud, etc.). */
@@ -939,12 +955,16 @@ class MainActivity : Activity() {
 
         // Add/order/bind one independent MediaCard per active app.
         sessions.forEachIndexed { index, session ->
+            val isNew = !mediaCards.containsKey(session.id)
             val card = mediaCards.getOrPut(session.id) { createMediaCard(session.id) }
             if (mediaList.getChildAt(index) !== card.view) {
                 (card.view.parent as? android.view.ViewGroup)?.removeView(card.view)
                 mediaList.addView(card.view, index.coerceAtMost(mediaList.childCount))
             }
             bindMediaCard(card, index + 1, session)
+            if (isNew) {
+                RetroTheme.animateCardEnter(card.view, delayMs = (index * 40L).coerceAtMost(200L), enabled = uiAppearance.animateButtons)
+            }
         }
     }
 
@@ -1086,6 +1106,11 @@ class MainActivity : Activity() {
             if (m.artHash != card.lastArtHash) {
                 card.art.setImageBitmap(m.art)
                 card.lastArtHash = m.artHash
+                if (uiAppearance.animateButtons) {
+                    card.art.animate().cancel()
+                    card.art.alpha = 0f
+                    card.art.animate().alpha(1f).setDuration(220).start()
+                }
             }
             card.art.visibility = View.VISIBLE
             card.emblemGlyph.visibility = View.GONE
@@ -1715,6 +1740,7 @@ class MainActivity : Activity() {
                 }
             }
             deckGrid.addView(row)
+            RetroTheme.animateCardEnter(row, delayMs = ((i / cols) * 35L).coerceAtMost(180L), enabled = uiAppearance.animateButtons)
             i += cols
         }
     }
@@ -2849,7 +2875,9 @@ class MainActivity : Activity() {
             }
         }
         updateBannerBtn?.setOnClickListener { startAppUpdate() }
-        updateBannerCloseBtn?.setOnClickListener { updateBanner?.visibility = View.GONE }
+        updateBannerCloseBtn?.setOnClickListener {
+            updateBanner?.let { RetroTheme.animateSlideVisible(it, visible = false, fromYDp = -16f, enabled = uiAppearance.animateButtons) }
+        }
     }
 
     private fun checkForUpdates(silent: Boolean) {
@@ -2898,12 +2926,12 @@ class MainActivity : Activity() {
                             "Installed v${info.currentVersionText} · Tap Update"
                         }
                         updateBannerBtn?.text = if (ready) "Install" else "Update"
-                        updateBanner?.visibility = View.VISIBLE
+                        updateBanner?.let { RetroTheme.animateSlideVisible(it, visible = true, fromYDp = -18f, enabled = uiAppearance.animateButtons) }
                     } else {
                         availableUpdate = null
                         updateInstallBtn.visibility = View.GONE
                         updateNotesText.visibility = View.GONE
-                        updateBanner?.visibility = View.GONE
+                        updateBanner?.let { RetroTheme.animateSlideVisible(it, visible = false, fromYDp = -18f, enabled = uiAppearance.animateButtons) }
                         updateStatusText.text = "You're up to date (v${info.currentVersionText})."
                     }
                 }.onFailure { err ->
