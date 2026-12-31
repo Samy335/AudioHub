@@ -2,6 +2,11 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.6] - 2026-12-31
+
+### Fixed
+- **Mini-Player Pill Animation Glitch (`RetroTheme.kt`)**: Added target-state tracking (`WeakHashMap<View, Boolean>`) to `animateSlideVisible()` so repeated UI ticker updates no longer cancel and restart the slide/fade animation mid-flight.
+
 ## [2.3.5] - 2026-12-31
 
 ### Improved

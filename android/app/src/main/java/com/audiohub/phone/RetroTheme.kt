@@ -771,8 +771,18 @@ object RetroTheme {
             .start()
     }
 
-    /** Smoothly slides & fades a floating banner or mini-player pill into view. */
+    private val slideTargets = java.util.WeakHashMap<View, Boolean>()
+
+    /** Smoothly slides & fades a floating banner or mini-player pill into view without restarting on repeated calls. */
     fun animateSlideVisible(view: View, visible: Boolean, fromYDp: Float = 20f, enabled: Boolean = true) {
+        val prevTarget = slideTargets[view]
+        if (prevTarget == visible) {
+            if (visible && view.visibility == View.VISIBLE) return
+            if (!visible && view.visibility != View.VISIBLE) return
+            if (!visible) return // already animating out
+        }
+        slideTargets[view] = visible
+
         val dp = view.resources.displayMetrics.density
         if (!enabled) {
             view.animate().cancel()
@@ -783,7 +793,6 @@ object RetroTheme {
         }
 
         if (visible) {
-            if (view.visibility == View.VISIBLE && view.alpha >= 0.99f && view.translationY == 0f) return
             view.animate().cancel()
             view.visibility = View.VISIBLE
             view.alpha = 0f
@@ -802,9 +811,11 @@ object RetroTheme {
                 .translationY(fromYDp * dp * 0.7f)
                 .setDuration(150)
                 .withEndAction {
-                    view.visibility = View.GONE
-                    view.alpha = 1f
-                    view.translationY = 0f
+                    if (slideTargets[view] == false) {
+                        view.visibility = View.GONE
+                        view.alpha = 1f
+                        view.translationY = 0f
+                    }
                 }
                 .start()
         }
