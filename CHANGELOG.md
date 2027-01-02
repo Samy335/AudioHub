@@ -2,6 +2,13 @@
 
 All notable changes to **Audio Hub** are documented in this file.
 
+## [2.3.7] - 2027-01-02
+
+### Added
+- **Chrome GPU Upscaler Controls in Watch Live (`WindowInputService.cs`, `activity_media_watch.xml`, `MediaWatchActivity.kt`)**:
+  - Added **`⚡ UPSCALE (Alt+Shift+U)`** and **`◫ OVERLAY (Alt+Shift+S)`** buttons to the Android Watch Live HUD (visible automatically for Chrome / YouTube-in-Chrome sessions).
+  - Windows focuses the target Chrome window and sends `ALT+SHIFT+U` / `ALT+SHIFT+S` (and now supports arbitrary `MOD+KEY` combos via `win_input`).
+
 ## [2.3.6] - 2026-12-31
 
 ### Fixed

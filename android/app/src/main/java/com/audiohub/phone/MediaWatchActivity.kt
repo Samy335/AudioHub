@@ -191,6 +191,21 @@ class MediaWatchActivity : Activity() {
             showQuickTypeDialog()
         }
 
+        // Show GPU Upscaler extension buttons only when watching a Chrome session.
+        val isChrome = app.contains("chrome", ignoreCase = true) || appId.contains("chrome", ignoreCase = true)
+        val chromeUpscaleRow = findViewById<View>(R.id.watchChromeUpscaleRow)
+        chromeUpscaleRow.visibility = if (isChrome) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.watchUpscaleBtn).setOnClickListener {
+            mixerClient?.sendWindowKey(sessionId, app, appId, mixerId, title, "UPSCALE")
+            showFlash("UPSCALE TOGGLED (Alt+Shift+U)")
+            scheduleHudAutoHide()
+        }
+        findViewById<Button>(R.id.watchUpscaleOverlayBtn).setOnClickListener {
+            mixerClient?.sendWindowKey(sessionId, app, appId, mixerId, title, "UPSCALE_OVERLAY")
+            showFlash("OVERLAY TOGGLED (Alt+Shift+S)")
+            scheduleHudAutoHide()
+        }
+
         findViewById<Button>(R.id.watchBackBtn).setOnClickListener { finish() }
         findViewById<Button>(R.id.watchPrevBtn).setOnClickListener {
             mixerClient?.sendMedia("prev", sessionId)

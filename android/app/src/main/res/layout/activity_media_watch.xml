@@ -310,6 +310,40 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
+            <!-- Chrome GPU Upscaler Extension Row (visible only for Chrome sessions) -->
+            <LinearLayout
+                android:id="@+id/watchChromeUpscaleRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/watchUpscaleBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="6dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:minHeight="36dp"
+                    android:text="⚡ UPSCALE (Alt+Shift+U)"
+                    android:textSize="10.5sp" />
+
+                <Button
+                    android:id="@+id/watchUpscaleOverlayBtn"
+                    style="@style/RetroButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:minHeight="36dp"
+                    android:text="◫ OVERLAY (Alt+Shift+S)"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
             <!-- Window Hotkeys Row: F Fullscreen / C Captions / ESC / TYPE / FOCUS -->
             <LinearLayout
                 android:layout_width="match_parent"

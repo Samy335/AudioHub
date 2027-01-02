@@ -32,6 +32,22 @@ public static class WindowInputService
             string key = rawKey.Trim().ToUpperInvariant();
             if (key == "FOCUS") return;
 
+            if (key == "UPSCALE")
+            {
+                StreamDeckService.SendHotkeyCombo("ALT+SHIFT+U");
+                return;
+            }
+            if (key == "UPSCALE_OVERLAY")
+            {
+                StreamDeckService.SendHotkeyCombo("ALT+SHIFT+S");
+                return;
+            }
+            if (key.Contains('+'))
+            {
+                StreamDeckService.SendHotkeyCombo(key);
+                return;
+            }
+
             if (key == "FULLSCREEN") key = "F";
             else if (key == "CAPTIONS")
             {
